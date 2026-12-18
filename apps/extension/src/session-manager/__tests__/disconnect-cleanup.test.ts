@@ -91,6 +91,31 @@ describe("disconnect session cleanup", () => {
     expect(onSessionsChanged).toHaveBeenCalledTimes(1);
   });
 
+  it("stops only the sessions of the connection that dropped", async () => {
+    let nextWindowId = 100;
+    const manager = new SessionManager({
+      agentWindow: {
+        create: vi.fn(async () => ({ windowId: nextWindowId++, initialTabIds: [] })),
+        ensureActiveTab: vi.fn(async () => 1),
+        remove: vi.fn(async () => {}),
+      },
+    });
+    await manager.start("local~aa11");
+    await manager.start("r1~bb22");
+    const cancelAll = vi.fn();
+    const cleanup = createDisconnectCleanup({
+      manager,
+      cancelAll,
+      sessionFilter: (sessionId) => sessionId.startsWith("r1~"),
+    });
+
+    const report = await cleanup();
+
+    expect(report).toEqual({ stoppedSessionIds: ["r1~bb22"], failures: [] });
+    expect(manager.list().map((ctx) => ctx.sessionId)).toEqual(["local~aa11"]);
+    expect(cancelAll).toHaveBeenCalledTimes(1);
+  });
+
   it("coalesces overlapping disconnect notifications", async () => {
     let releaseRemove: () => void = () => {};
     const removeGate = new Promise<void>((resolve) => {

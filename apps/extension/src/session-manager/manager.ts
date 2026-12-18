@@ -78,7 +78,8 @@ export interface BorrowReservation {
 }
 
 export interface SessionManagerOptions {
-  remote?: () => boolean;
+  /** Whether the daemon connection that owns `sessionId` is remote. */
+  remote?: (sessionId: string) => boolean;
   agentWindow?: AgentWindowApi;
   orphanLedger?: OrphanAgentWindowLedger;
   now?: () => number;
@@ -217,7 +218,7 @@ function createLedgerBackedBorrowedMap(onMutated: () => void): Map<number, Borro
 }
 
 export class SessionManager {
-  private readonly remote: () => boolean;
+  private readonly remote: (sessionId: string) => boolean;
   private readonly sessions = new Map<string, SessionContext>();
   private readonly windowIndex = new Map<number, string>();
   private readonly activeAgentWindowIds = new Set<number>();
@@ -575,7 +576,7 @@ export class SessionManager {
       const ctx: SessionContext = {
         controller: this.controllerFor(sessionId, opts.controller),
         incognito: created.incognito ?? false,
-        ...(this.remote() ? { remote: true } : {}),
+        ...(this.remote(sessionId) ? { remote: true } : {}),
         sessionId,
         agentWindowId: windowId,
         refStore: new RefStore(),
@@ -613,7 +614,7 @@ export class SessionManager {
           const pending: SessionContext = {
             controller: this.controllerFor(sessionId, opts.controller),
             incognito: opts.incognito ?? false,
-            ...(this.remote() ? { remote: true } : {}),
+            ...(this.remote(sessionId) ? { remote: true } : {}),
             sessionId,
             agentWindowId: windowId,
             refStore: new RefStore(),
@@ -675,7 +676,7 @@ export class SessionManager {
 
     const ctx: SessionContext = {
       incognito: spec.incognito ?? false,
-      ...(this.remote() ? { remote: true } : {}),
+      ...(this.remote(spec.sessionId) ? { remote: true } : {}),
       sessionId: spec.sessionId,
       agentWindowId: spec.agentWindowId,
       refStore: new RefStore(),

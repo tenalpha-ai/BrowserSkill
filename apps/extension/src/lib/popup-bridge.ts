@@ -11,9 +11,17 @@ import type { SnapshotInfo } from "./connection-controller";
 
 export const POPUP_PORT_NAME = "popup";
 
+/** One daemon connection as the popup shows it; local and remote run side by side. */
+export interface PopupLinkStatus {
+  enabled: boolean;
+  state: SnapshotInfo["state"];
+  localAuth: SnapshotInfo["localAuth"];
+}
+
 export interface PopupSnapshotInfo extends SnapshotInfo {
   /** Live sessions in this browser instance. Label changes are blocked while nonzero. */
   sessionCount: number;
+  links?: { local: PopupLinkStatus; remote: PopupLinkStatus };
 }
 
 export type PopupOutbound =

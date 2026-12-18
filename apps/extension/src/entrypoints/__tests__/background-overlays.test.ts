@@ -637,6 +637,11 @@ it("emits session.tab_closed and session.tab_replaced over WS for tracked tabs o
   const f = await fixture();
   const sendMock = vi.mocked(WSTransport.prototype.send);
   sendMock.mockClear();
+  // Session events reach the daemon that owns the session, with its own session id.
+  vi.spyOn(WSTransport.prototype, "state", "get").mockReturnValue("connected");
+  const ownedTask = await f.deps.sessions.start("local~two");
+  f.task.agentCreatedTabs.clear();
+  Object.assign(f, { task: ownedTask });
 
   f.task.agentCreatedTabs.add(31);
   f.task.agentCreatedTabs.add(32);
@@ -651,7 +656,7 @@ it("emits session.tab_closed and session.tab_replaced over WS for tracked tabs o
   f.onRemoved.emit(31, { windowId: 10, isWindowClosing: false });
   expect(sendMock).toHaveBeenCalledWith({
     event: "session.tab_closed",
-    payload: { session_id: f.task.sessionId, tab_id: 31 },
+    payload: { session_id: "two", tab_id: 31 },
   });
 
   // Whole-window closure suppresses per-tab session.tab_closed (session.window_closed covers teardown).
@@ -667,7 +672,7 @@ it("emits session.tab_closed and session.tab_replaced over WS for tracked tabs o
   expect(sendMock).toHaveBeenCalledWith({
     event: "session.tab_replaced",
     payload: {
-      session_id: f.task.sessionId,
+      session_id: "two",
       removed_tab_id: 10,
       added_tab_id: 44,
     },

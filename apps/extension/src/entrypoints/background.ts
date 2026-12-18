@@ -95,6 +95,7 @@ import {
 import { chromeTabMutationApi, returnBorrowedTab } from "@/tools/tabs";
 import { detectBrowserMeta, detectBrowserMetaAsync } from "@/transport/handshake";
 import { createLocalAuthenticator } from "@/transport/local-auth";
+import { linkOfSession, MultiTransport } from "@/transport/multi-transport";
 import { watchRemoteAuthorization } from "@/transport/remote-authorization";
 import { type RemoteEndpoint, remoteSocket } from "@/transport/remote-endpoint";
 import type { Transport } from "@/transport/transport";
@@ -105,44 +106,63 @@ import { browserVideoHost } from "@/video/host";
 import { VideoManager } from "@/video/manager";
 import { VIDEO_OVERLAY } from "@/video/overlay";
 
+const LOCAL_LINK = "local";
+const REMOTE_LINK = "remote";
+
 export default defineBackground(() => {
+  // The local daemon and a remote gateway are separate connections that run
+  // side by side; MultiTransport keeps their sessions apart (`local~` / `remote~`).
   const controller = new ConnectionController();
+  const remoteController = new ConnectionController();
   let remoteEndpoint: RemoteEndpoint | null = null;
-  let connectionPreferenceValid = false;
+  let localUrlReady = false;
   let requestedConnection: { key: string; remote: boolean } | null = null;
+  let userConnectionEnabled = true;
+  // Off by default: the store BrowserSkill keeps serving the person's own local bsk.
+  let localEnabled = false;
+  // Enable flags reach the controllers through attach() until it has run;
+  // setting them earlier would pin them before the stored preference loads.
+  let attached = false;
   const authenticateLocal = createLocalAuthenticator({
     instanceId: () => getOrCreateInstanceId(),
     origin: chrome.runtime.getURL("").replace(/\/$/, ""),
     status: (status) => controller.setLocalAuth(status),
   });
-  const transport = new WSTransport({
+  const localLink = new WSTransport({
     url: __BSK_DAEMON_WS_URL__,
     onAuthenticationError: () => {
       const state = controller.snapshot().localAuth?.state;
-      if (!remoteEndpoint && (state === "verifying" || state === "verified"))
+      if (state === "verifying" || state === "verified")
         controller.setLocalAuth({ state: "server_unverified" });
     },
-    authenticate: (socket, signal) => {
-      if (remoteEndpoint) {
-        controller.setLocalAuth(null);
-        return;
-      }
-      return authenticateLocal(socket, signal);
-    },
+    authenticate: (socket, signal) => authenticateLocal(socket, signal),
     webSocketFactory: (url) => {
-      if (!connectionPreferenceValid) throw new Error("Connection settings are unavailable");
+      if (!localUrlReady) throw new Error("Connection settings are unavailable");
+      return new WebSocket(url);
+    },
+  });
+  const remoteLink = new WSTransport({
+    url: __BSK_DAEMON_WS_URL__,
+    webSocketFactory: (url) => {
+      if (!remoteEndpoint) throw new Error("Remote authorization is missing");
       const socket = remoteSocket(url, remoteEndpoint);
       // Registered before the transport listens, so `ui.*` frames are answered
       // here instead of reaching the tool dispatcher. Remote gateways only.
-      if (remoteEndpoint)
-        attachUiChannel(socket, {
-          focus: (sessionId) => focusTask(sessions, sessionId),
-          preview: (sessionId) => captureTaskPreview(sessions, cdp, sessionId),
-        });
+      attachUiChannel(socket, {
+        focus: (sessionId) => focusTask(sessions, `${REMOTE_LINK}~${sessionId}`),
+        preview: (sessionId) => captureTaskPreview(sessions, cdp, `${REMOTE_LINK}~${sessionId}`),
+      });
       return socket;
     },
   });
-  const sessions = new SessionManager({ remote: () => remoteEndpoint !== null });
+  const transport = new MultiTransport();
+  transport.addLink(LOCAL_LINK, localLink);
+  transport.addLink(REMOTE_LINK, remoteLink);
+  /** The connection the popup reports: the remote gateway once authorized or while local is off. */
+  const primaryController = () => (remoteEndpoint || !localEnabled ? remoteController : controller);
+  const sessions = new SessionManager({
+    remote: (sessionId) => linkOfSession(sessionId) === REMOTE_LINK,
+  });
   // Capture the original owner before cooperation releases a detached page.
   attachSessionEventHandler({
     manager: sessions,
@@ -366,43 +386,64 @@ export default defineBackground(() => {
   const controlModes = new Map<string, OverlayMode>();
   const minimizedControlSessions = new Set<string>();
 
-  attachLocalPairing(controller, transport);
-  watchRemoteAuthorization({ onAuthorized: () => transport.resetAuthenticationBackoff() });
+  attachLocalPairing(controller, localLink);
+  watchRemoteAuthorization({ onAuthorized: () => remoteLink.resetAuthenticationBackoff() });
+  let localKey: string | null = null;
+  let remoteKey: string | null = null;
   const daemonPort = watchDaemonConnection(
-    (url, remote) => {
-      const key = JSON.stringify([remote ? "remote" : "local", url, remote?.deviceId ?? null]);
-      const sameRequest = requestedConnection?.key === key;
-      requestedConnection = { key, remote: remote !== null };
-      if (
-        sameRequest &&
-        connectionPreferenceValid &&
-        remote?.deviceId &&
-        remoteEndpoint?.deviceId === remote.deviceId &&
-        remoteEndpoint.url === remote.url
-      ) {
-        remoteEndpoint = remote;
-        transport.resetAuthenticationBackoff();
+    (localUrl, remote) => {
+      requestedConnection = {
+        key: JSON.stringify([localUrl, remote?.url ?? null, remote?.deviceId ?? null]),
+        remote: remote !== null,
+      };
+      localEnabled = localUrl !== null;
+      if (localUrl !== null && localKey !== localUrl) {
+        localKey = localUrl;
+        void controller.reconfigureTransport(localUrl, () => {
+          localUrlReady = true;
+          localLink.resetAuthenticationBackoff();
+          localLink.setUrl(localUrl);
+        });
+      }
+      if (attached) void controller.setConnectionEnabled(localEnabled && userConnectionEnabled);
+      const nextRemoteKey = remote ? JSON.stringify([remote.url, remote.deviceId ?? null]) : null;
+      if (nextRemoteKey === remoteKey) {
+        // Credential rotation for the same device must not end its tasks.
+        if (remote) remoteEndpoint = remote;
+        remoteLink.resetAuthenticationBackoff();
         return;
       }
-      // Connection identity is public metadata. Credential rotation updates the
-      // socket factory above without ending the current device's tasks.
-      void controller.reconfigureTransport(key, () => {
-        connectionPreferenceValid = true;
+      remoteKey = nextRemoteKey;
+      void remoteController.reconfigureTransport(nextRemoteKey ?? "disabled", () => {
         remoteEndpoint = remote;
-        transport.resetAuthenticationBackoff();
-        transport.setUrl(url);
+        remoteLink.resetAuthenticationBackoff();
+        if (remote) remoteLink.setUrl(remote.url);
       });
+      if (attached)
+        void remoteController.setConnectionEnabled(remote !== null && userConnectionEnabled);
     },
     () => {
       console.error("[connection] invalid connection preference");
-      if (remoteEndpoint || requestedConnection?.remote) {
-        requestedConnection = null;
-        connectionPreferenceValid = false;
-        void controller.reconfigureTransport("unavailable", () => {});
+      // Invalid remote state blocks only the remote connection; local keeps running.
+      if (remoteKey !== null) {
+        remoteKey = null;
+        void remoteController.reconfigureTransport("unavailable", () => {
+          remoteEndpoint = null;
+        });
+        if (attached) void remoteController.setConnectionEnabled(false);
       }
     },
   );
   let preferenceWrites = Promise.resolve();
+  const isLive = (c: ConnectionController) => {
+    const { state } = c.snapshot();
+    return state === "connected" || state === "version_skew";
+  };
+  const anyConnected = () => isLive(controller) || isLive(remoteController);
+  const requestConnectAll = () => {
+    controller.requestConnect();
+    remoteController.requestConnect();
+  };
 
   function setControlMode(sessionId: string, mode: OverlayMode): void {
     if (controlModes.get(sessionId) === mode) return;
@@ -661,31 +702,36 @@ export default defineBackground(() => {
       }
     },
   } satisfies RecordRuntimeDeps;
-  const cleanupAfterDisconnect = createDisconnectCleanup({
-    manager: sessions,
-    cancelAll: () => dispatcher.beginDisconnectCleanup(),
-    awaitPendingStarts: () => dispatcher.awaitPendingStarts(),
-    cancelSession: (sessionId) => dispatcher.cancelSession(sessionId),
-    awaitSessionCancelled: (sessionId) => dispatcher.awaitSessionCancelled(sessionId),
-    releaseHover: (sessionId) => dispatcher.releaseHoverForSession(sessionId),
-    onSessionStopped: async (sessionId) => {
-      await video.stopSession(sessionId).catch(() => {});
-      debug.releaseSession(sessionId);
-      await dispatcher.releaseScreenshotExports(sessionId);
-      cooperation.release(sessionId);
-      clearObserveIdentityStreaksForSession(sessionId);
-      evictSessionCdpRunner(cdp, sessionId);
-    },
-    // Same contract as the dispatcher's `tool.session_stop`: without these
-    // deps the agent-tab cleanup and the window-release path are dead code.
-    sessionStopDeps: {
-      cdp,
-      recording: recordDeps,
-      tabManagement: { tabs: chromeTabMutationApi },
-      tabsQuery: chromeTabsApi,
-    },
-    onSessionsChanged: onOverlaySessionStateChanged,
-  });
+  const cleanupAfterDisconnect = (link: string) =>
+    createDisconnectCleanup({
+      manager: sessions,
+      sessionFilter: (sessionId) => linkOfSession(sessionId) === link,
+      // Only this connection's requests stop; the other daemon keeps working.
+      cancelAll: () => dispatcher.cancelRequestsFrom(link),
+      awaitPendingStarts: () => dispatcher.awaitPendingStarts(),
+      cancelSession: (sessionId) => dispatcher.cancelSession(sessionId),
+      awaitSessionCancelled: (sessionId) => dispatcher.awaitSessionCancelled(sessionId),
+      releaseHover: (sessionId) => dispatcher.releaseHoverForSession(sessionId),
+      onSessionStopped: async (sessionId) => {
+        await video.stopSession(sessionId).catch(() => {});
+        debug.releaseSession(sessionId);
+        await dispatcher.releaseScreenshotExports(sessionId);
+        cooperation.release(sessionId);
+        clearObserveIdentityStreaksForSession(sessionId);
+        evictSessionCdpRunner(cdp, sessionId);
+      },
+      // Same contract as the dispatcher's `tool.session_stop`: without these
+      // deps the agent-tab cleanup and the window-release path are dead code.
+      sessionStopDeps: {
+        cdp,
+        recording: recordDeps,
+        tabManagement: { tabs: chromeTabMutationApi },
+        tabsQuery: chromeTabsApi,
+      },
+      onSessionsChanged: onOverlaySessionStateChanged,
+    });
+  const localCleanup = cleanupAfterDisconnect(LOCAL_LINK);
+  const remoteCleanup = cleanupAfterDisconnect(REMOTE_LINK);
   recordFrameCoordinator.attach();
   attachRecordStepListener(recordDeps);
   attachRecordFinishListener(recordDeps);
@@ -805,10 +851,15 @@ export default defineBackground(() => {
           void chrome.runtime?.getPlatformInfo?.().catch(() => {});
         }
       : undefined,
-    onActiveChange: (cb) =>
-      controller.subscribe((snap) =>
-        cb(snap.state === "connected" || snap.state === "version_skew"),
-      ),
+    onActiveChange: (cb) => {
+      const notify = () => cb(anyConnected());
+      const offLocal = controller.subscribe(notify);
+      const offRemote = remoteController.subscribe(notify);
+      return () => {
+        offLocal();
+        offRemote();
+      };
+    },
   });
 
   // MV3 service worker keepalive + reconnect supervisor (review M4/M5
@@ -819,18 +870,13 @@ export default defineBackground(() => {
   // a heartbeat in case SW timer throttling delayed `setInterval`.
   startKeepalive({
     transport,
-    requestConnect: () => controller.requestConnect(),
+    requestConnect: () => requestConnectAll(),
     // A live socket without a completed handshake still needs a retry: the
     // transport reports "connected" while the controller is "disconnected".
-    isConnected: () => {
-      const { state } = controller.snapshot();
-      return state === "connected" || state === "version_skew";
-    },
+    isConnected: () =>
+      isLive(controller) && (!remoteController.isConnectionEnabled || isLive(remoteController)),
     onConnectedTick: () => {
-      const { state } = controller.snapshot();
-      if (state === "connected" || state === "version_skew") {
-        heartbeat.beat();
-      }
+      if (anyConnected()) heartbeat.beat();
     },
   });
 
@@ -840,7 +886,7 @@ export default defineBackground(() => {
   // the worker and let us reconnect immediately instead of waiting for
   // the next 30s alarm tick. They only help when the daemon is actually
   // running; a cold daemon is (re)spawned by the next `bsk` command.
-  const reconnectIfNeeded = () => controller.requestConnect();
+  const reconnectIfNeeded = () => requestConnectAll();
   if (typeof chrome.runtime?.onStartup?.addListener === "function") {
     chrome.runtime.onStartup.addListener(reconnectIfNeeded);
   }
@@ -898,13 +944,9 @@ export default defineBackground(() => {
       })
       .catch((err) => console.warn("[browser-skill] orphan window reap failed", err));
     controller.setAuditEnabled(auditEnabled);
-    const cleanup = async () => {
-      dispatcher.beginDisconnectCleanup();
-      await video
-        .disconnect()
-        .catch((error) => console.warn("Video finalization failed during disconnect", error));
-      debug.dispose();
-      const report = await cleanupAfterDisconnect();
+    remoteController.setAuditEnabled(auditEnabled);
+    const scopedCleanup = (run: typeof localCleanup) => async () => {
+      const report = await run();
       if (report.failures.length > 0) {
         throw new Error(
           `Session cleanup incomplete: ${report.failures.map((failure) => failure.message).join("; ")}`,
@@ -915,10 +957,25 @@ export default defineBackground(() => {
     if (firefox) {
       void ensureFirefoxSitePermissionsPrompt();
     }
-    await controller.attach(transport, browserMeta, connectionEnabled, {
-      beforeDisconnect: cleanup,
-      onDisconnected: cleanup,
-    });
+    userConnectionEnabled = connectionEnabled;
+    attached = true;
+    const localHooks = scopedCleanup(localCleanup);
+    const remoteHooks = scopedCleanup(remoteCleanup);
+    await Promise.all([
+      controller.attach(localLink, browserMeta, connectionEnabled && localEnabled, {
+        beforeDisconnect: localHooks,
+        onDisconnected: localHooks,
+      }),
+      remoteController.attach(
+        remoteLink,
+        browserMeta,
+        connectionEnabled && remoteEndpoint !== null,
+        {
+          beforeDisconnect: remoteHooks,
+          onDisconnected: remoteHooks,
+        },
+      ),
+    ]);
   })().catch((err) => {
     console.error("[browser-skill] controller failed to attach", err);
   });
@@ -988,20 +1045,33 @@ export default defineBackground(() => {
         console.debug("[browser-skill] popup post failed", err);
       }
     };
+    const linkStatus = (c: ConnectionController) => {
+      const snap = c.snapshot();
+      return { enabled: snap.connectionEnabled, state: snap.state, localAuth: snap.localAuth };
+    };
     const postSnapshot = () => {
       post({
         kind: "snapshot",
-        data: { ...controller.snapshot(), sessionCount: sessions.list().length },
+        data: {
+          ...primaryController().snapshot(),
+          // The popup switch is the person's preference, not one link's state.
+          connectionEnabled: userConnectionEnabled,
+          sessionCount: sessions.list().length,
+          links: { local: linkStatus(controller), remote: linkStatus(remoteController) },
+        },
       });
     };
-    const unsubscribe = controller.subscribe((snap) => {
-      post({ kind: "snapshot", data: { ...snap, sessionCount: sessions.list().length } });
-    });
+    const offLocal = controller.subscribe(postSnapshot);
+    const offRemote = remoteController.subscribe(postSnapshot);
+    const unsubscribe = () => {
+      offLocal();
+      offRemote();
+    };
     popupSnapshotRefreshers.add(postSnapshot);
     // Opening the popup is an explicit "is it alive?" action; try a reconnect
     // now instead of waiting up to 30s for the next alarm tick.
-    if (controller.isConnectionEnabled && !controller.snapshot().daemonUpgradeRequired) {
-      controller.requestConnect();
+    for (const c of [controller, remoteController]) {
+      if (c.isConnectionEnabled && !c.snapshot().daemonUpgradeRequired) c.requestConnect();
     }
     connection.onMessage.addListener((raw: unknown) => {
       const msg = raw as PopupOutbound;
@@ -1012,12 +1082,14 @@ export default defineBackground(() => {
           void dispatcher
             .runWhenIdle(async () => {
               await setLabel(msg.value);
-              await controller.refreshLabel();
+              await Promise.all([controller.refreshLabel(), remoteController.refreshLabel()]);
             })
             .then(() => postSnapshot())
             .catch((err) => console.error("[browser-skill] label update failed", err));
         } else if (msg.kind === "set_connection_enabled") {
-          void controller.setConnectionEnabled(msg.value);
+          userConnectionEnabled = msg.value;
+          void controller.setConnectionEnabled(msg.value && localEnabled);
+          void remoteController.setConnectionEnabled(msg.value && remoteEndpoint !== null);
           // Persist user intent in message order, independently of slow cleanup.
           preferenceWrites = preferenceWrites
             .then(() => persistConnectionEnabled(msg.value))

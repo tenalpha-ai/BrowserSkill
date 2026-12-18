@@ -285,6 +285,7 @@ export function App() {
               connectionEnabled={snapshot.connectionEnabled}
               disconnected={isDisconnected && !snapshot.lastError && !daemonUpgrade}
               localAuth={snapshot.localAuth}
+              links={snapshot.links}
               instanceId={snapshot.instanceId}
             />
           </section>

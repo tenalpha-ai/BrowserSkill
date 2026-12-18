@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { DEFAULT_DAEMON_WS_URL } from "@/transport/generated/methods";
 import { readRemoteConnection } from "@/transport/remote-storage";
-import { WSTransport } from "@/transport/ws-transport";
-import { ConnectionController } from "../connection-controller";
 import { watchDaemonConnection } from "../daemon-connection-preference";
 
 vi.mock("../instance-id", async (importOriginal) => ({
@@ -18,11 +15,13 @@ vi.mock("@/transport/remote-storage", () => ({
   REMOTE_CONNECTION_MODE: "mode",
 }));
 let changed: (values: unknown, area: string) => void;
+let stored: Record<string, unknown>;
 beforeEach(() => {
+  stored = { bsk_daemon_port: 1234, bsk_local_connection: true };
   vi.mocked(readRemoteConnection).mockReset();
   vi.stubGlobal("chrome", {
     storage: {
-      local: { get: async () => ({ bsk_daemon_port: 1234 }) },
+      local: { get: async () => ({ ...stored }) },
       onChanged: {
         addListener: (fn: typeof changed) => {
           changed = fn;
@@ -50,7 +49,7 @@ it("a late startup read cannot overwrite newer credentials", async () => {
   const remote = { url: "wss://example.com/bsk", token: "a".repeat(43) };
   vi.mocked(readRemoteConnection).mockResolvedValueOnce(remote);
   changed({ revision: {} }, "local");
-  await vi.waitFor(() => expect(callback).toHaveBeenCalledWith(remote.url, remote));
+  await vi.waitFor(() => expect(callback).toHaveBeenCalledWith("ws://127.0.0.1:1234", remote));
   finish(null);
   await watch.ready;
   expect(callback).toHaveBeenCalledTimes(1);
@@ -64,75 +63,43 @@ it("disposal prevents pending reads from configuring a connection", async () => 
   await Promise.resolve();
   expect(callback).not.toHaveBeenCalled();
 });
-it("corrupt remote storage fails closed instead of selecting localhost", async () => {
+it("corrupt remote storage blocks only the remote connection", async () => {
   vi.mocked(readRemoteConnection).mockRejectedValue(new Error("invalid storage"));
   const callback = vi.fn();
   const error = vi.fn();
   const watch = watchDaemonConnection(callback, error);
   await vi.waitFor(() => expect(error).toHaveBeenCalledOnce());
   await watch.ready;
-  expect(callback).not.toHaveBeenCalled();
+  expect(callback).toHaveBeenCalledExactlyOnceWith("ws://127.0.0.1:1234", null);
   watch.dispose();
 });
-it("an explicit local selection can recover startup after a failed remote read", async () => {
+
+it("retries a failed remote read and then reports the grant", async () => {
+  vi.useFakeTimers();
   vi.mocked(readRemoteConnection).mockRejectedValueOnce(new Error("invalid storage"));
   const callback = vi.fn();
   const error = vi.fn();
   const watch = watchDaemonConnection(callback, error);
-  await vi.waitFor(() => expect(error).toHaveBeenCalledOnce());
-  expect(callback).not.toHaveBeenCalled();
-  vi.mocked(readRemoteConnection).mockResolvedValue(null);
-  changed({ mode: {} }, "local");
-  await vi.waitFor(() => expect(callback).toHaveBeenCalledWith("ws://127.0.0.1:1234", null));
+  await watch.ready;
+  expect(callback).toHaveBeenLastCalledWith("ws://127.0.0.1:1234", null);
+  const remote = { url: "wss://example.com/bsk", token: "a".repeat(43) };
+  vi.mocked(readRemoteConnection).mockResolvedValue(remote);
+  // Periodic storage recovery must also work without a settings-change event.
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(callback).toHaveBeenLastCalledWith("ws://127.0.0.1:1234", remote);
+  expect(error).toHaveBeenCalledOnce();
   watch.dispose();
 });
 
-it.each([true, false])("recovers failed startup while preserving enabled=%s", async (enabled) => {
-  vi.useFakeTimers();
-  vi.mocked(readRemoteConnection).mockRejectedValue(new Error("invalid storage"));
-  const error = vi.fn();
-  const createSocket = vi.fn((_url: string) =>
-    Object.assign(new EventTarget(), { close: vi.fn() }),
-  );
-  let valid = false;
-  const transport = new WSTransport({
-    url: DEFAULT_DAEMON_WS_URL,
-    webSocketFactory: (url) => {
-      if (!valid) throw new Error("Connection settings are unavailable");
-      return createSocket(url) as unknown as WebSocket;
-    },
-  });
-  const controller = new ConnectionController();
-  const watch = watchDaemonConnection((url) => {
-    void controller.reconfigureTransport(url, () => {
-      valid = true;
-      transport.setUrl(url);
-    });
-  }, error);
+it("the local connection stays off until the person switches it on", async () => {
+  vi.mocked(readRemoteConnection).mockResolvedValue(null);
+  stored = { bsk_daemon_port: 1234 };
+  const callback = vi.fn();
+  const watch = watchDaemonConnection(callback);
   await watch.ready;
-  await controller.attach(transport, { name: "Chrome", version: "125" }, enabled);
-  expect(error).toHaveBeenCalledOnce();
-  expect(controller.snapshot()).toMatchObject({
-    state: "disconnected",
-    connectionEnabled: enabled,
-    lastError: enabled ? "Connection settings are unavailable" : null,
-  });
-  expect(transport.state).toBe("disconnected");
-  expect(createSocket).not.toHaveBeenCalled();
-
-  // Periodic storage recovery must also work without a settings-change event.
-  vi.mocked(readRemoteConnection).mockResolvedValue({
-    url: "wss://example.com/bsk",
-    token: "a".repeat(43),
-  });
-  await vi.advanceTimersByTimeAsync(30_000);
-  expect(controller.snapshot().lastError).toBeNull();
-  expect(controller.isConnectionEnabled).toBe(enabled);
-  if (!enabled) {
-    expect(createSocket).not.toHaveBeenCalled();
-    await controller.setConnectionEnabled(true);
-  }
-  expect(createSocket).toHaveBeenCalledExactlyOnceWith("wss://example.com/bsk");
+  expect(callback).toHaveBeenLastCalledWith(null, null);
+  stored.bsk_local_connection = true;
+  changed({ bsk_local_connection: { newValue: true } }, "local");
+  await vi.waitFor(() => expect(callback).toHaveBeenLastCalledWith("ws://127.0.0.1:1234", null));
   watch.dispose();
-  await controller.setConnectionEnabled(false);
 });

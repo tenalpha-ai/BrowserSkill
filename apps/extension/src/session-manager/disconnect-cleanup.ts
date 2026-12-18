@@ -14,6 +14,8 @@ export interface DisconnectCleanupReport {
 
 export interface DisconnectCleanupOptions {
   manager: SessionManager;
+  /** Limits cleanup to the sessions owned by the connection that dropped. */
+  sessionFilter?: (sessionId: string) => boolean;
   sessionStopDeps?: SessionStopDeps;
   /** Cancel all in-flight RPCs and stop accepting new requests on the outgoing connection. */
   cancelAll?: () => void;
@@ -66,7 +68,10 @@ async function cleanupSessions(
     (<T>(sessionId: string, stop: () => Promise<T>) =>
       withSessionDialogCleanup(options.manager, options.sessionStopDeps?.cdp, sessionId, stop));
 
-  for (const ctx of options.manager.list()) {
+  const owned = options.manager
+    .list()
+    .filter((ctx) => options.sessionFilter?.(ctx.sessionId) ?? true);
+  for (const ctx of owned) {
     try {
       options.cancelSession?.(ctx.sessionId);
       const result = await runWithDialogCleanup(ctx.sessionId, async () => {

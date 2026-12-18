@@ -6,6 +6,7 @@ const LABEL_STORAGE_KEY = "bh_label";
 const CONNECTION_ENABLED_KEY = "bh_connection_enabled";
 const CONTROL_HINTS_HIDDEN_KEY = "bsk_control_hints_hidden";
 const DAEMON_PORT_KEY = "bsk_daemon_port";
+const LOCAL_CONNECTION_KEY = "bsk_local_connection";
 
 export interface StorageBackend {
   get(keys: string | string[]): Promise<Record<string, unknown>>;
@@ -131,6 +132,25 @@ export async function setControlHintsHidden(
   await storage.set({ [CONTROL_HINTS_HIDDEN_KEY]: hidden });
 }
 
+/**
+ * Whether this build also connects to the local bsk daemon. Defaults to off:
+ * the TenAlpha build is the workbench companion and sits beside the store
+ * BrowserSkill, which keeps serving the person's own local bsk.
+ */
+export async function getLocalConnectionEnabled(
+  storage: StorageBackend = defaultStorage(),
+): Promise<boolean> {
+  const items = await storage.get(LOCAL_CONNECTION_KEY);
+  return items[LOCAL_CONNECTION_KEY] === true;
+}
+
+export async function setLocalConnectionEnabled(
+  enabled: boolean,
+  storage: StorageBackend = defaultStorage(),
+): Promise<void> {
+  await storage.set({ [LOCAL_CONNECTION_KEY]: enabled });
+}
+
 /** Defaults to {@link DEFAULT_DAEMON_PORT} when unset or invalid. */
 export async function getDaemonPort(storage: StorageBackend = defaultStorage()): Promise<number> {
   const items = await storage.get(DAEMON_PORT_KEY);
@@ -150,4 +170,5 @@ export const STORAGE_KEYS = {
   CONNECTION_ENABLED: CONNECTION_ENABLED_KEY,
   CONTROL_HINTS_HIDDEN: CONTROL_HINTS_HIDDEN_KEY,
   DAEMON_PORT: DAEMON_PORT_KEY,
+  LOCAL_CONNECTION: LOCAL_CONNECTION_KEY,
 } as const;

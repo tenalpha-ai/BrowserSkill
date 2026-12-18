@@ -118,14 +118,14 @@
       "openAgentWindowMinimizedScope": "Enregistré automatiquement pour ce profil de navigateur. S'applique aux nouvelles fenêtres de l'agent en arrière-plan ; les sessions explicites au premier plan et l'enregistrement d'actions s'ouvrent toujours visiblement.",
       "openAgentWindowMinimizedInfoLabel": "À propos de l'ouverture réduite des fenêtres de l'agent"
     },
-    "remoteDisconnect": "Déconnecter le distant",
+    "remoteDisconnect": "Déconnecter",
     "remotePairing": "Lien de couplage",
-    "remoteHint": "Collez le lien de couplage complet d'un serveur de confiance. Le port est inclus.",
+    "remoteHint": "Collez le lien de couplage complet d'un serveur de confiance. Vous pouvez connecter plusieurs serveurs ; recoupler le même serveur remplace son autorisation précédente.",
     "remoteSave": "Enregistrer le couplage",
     "remoteError": "Le couplage ne s'est pas terminé. Vérifiez la connexion au serveur ou essayez un nouveau lien de couplage.",
     "remoteNeedsAttention": "Nécessite une attention",
     "remoteUnknown": "Paramètres de connexion indisponibles",
-    "remoteStorageError": "Impossible de lire les paramètres de connexion. BrowserSkill réessaiera. Vous pouvez sélectionner explicitement le daemon local pour récupérer.",
+    "remoteStorageError": "Impossible de lire les paramètres de connexion distante. L'extension va réessayer. Vous pouvez aussi effacer toutes les connexions distantes et recoupler ; la connexion locale n'est pas affectée.",
     "remoteExpires": "L'autorisation expire : {{date}}",
     "remoteRenewing": "Renouvellement de l'autorisation du navigateur…",
     "remoteRenewalFailed": "Le renouvellement n'a pas pu joindre le service ou s'est terminé avec un échec. BrowserSkill réessaiera ; l'autorisation actuelle reste utilisable jusqu'à son expiration.",
@@ -143,11 +143,11 @@
     "connectionDestination": "Se connecter à : {{address}}",
     "connectionPortHint": "Laissez vide pour restaurer le port par défaut, {{port}}.",
     "connectionSaveWarning": "L'enregistrement met fin aux tâches en cours et reconnecte si le commutateur de connexion est activé.",
-    "remoteDisconnectWarning": "La déconnexion met fin aux tâches distantes. Vous pouvez reprendre ici avant l'expiration de l'autorisation.",
+    "remoteDisconnectWarning": "Met fin aux tâches de ce serveur. Une reconnexion nécessite un nouveau lien de couplage.",
     "connectionCancel": "Annuler les modifications",
     "remoteDisconnectError": "Impossible de déconnecter le distant. Réessayez.",
     "localSettingError": "Impossible d'enregistrer les paramètres locaux. Réessayez.",
-    "remoteDisconnected": "Distant déconnecté.",
+    "remoteDisconnected": "Serveur déconnecté.",
     "connectionPortSaved": "Port enregistré.",
     "remoteUnreachable": "Impossible de se connecter au service distant. Vérifiez le serveur, le réseau ou l'état de l'autorisation.",
     "remoteSaving": "Couplage…",
@@ -204,7 +204,6 @@
       "replaceTitle": "Remplacer l’association ?",
       "replaceConfirm": "Ce bsk est déjà associé. Un remplacement réussi mettra fin aux tâches en cours. Si le lien est refusé, l’association actuelle reste valide.",
       "confirmReplace": "Continuer l’association",
-      "resumeRemote": "Revenir au serveur distant",
       "message": {
         "unpaired": "L’identité de la connexion n’est pas vérifiée. Un logiciel local malveillant pourrait usurper celle d’un participant. L’association est recommandée, mais vous pouvez continuer sans elle.",
         "pairing_required": "Exécutez bsk daemon pair dans le terminal et collez le lien ci-dessous.",
@@ -215,7 +214,9 @@
         "daemon_too_old": "bsk est trop ancien pour une connexion sécurisée. Exécutez bsk update et réessayez.",
         "busy": "Une autre connexion vérifie cet appareil. Réessayez dans un instant."
       }
-    }
+    },
+    "remoteClearAll": "Effacer toutes les connexions distantes",
+    "remoteNone": "Aucun serveur distant connecté pour l'instant."
   },
   "controlOverlay": {
     "minimize": "Réduire les commandes",

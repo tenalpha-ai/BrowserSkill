@@ -118,14 +118,14 @@
       "openAgentWindowMinimizedScope": "自动保存到当前浏览器配置，对新建的后台 Agent 窗口生效；显式前台打开的会话和操作录制仍会正常显示窗口。",
       "openAgentWindowMinimizedInfoLabel": "最小化打开 Agent 窗口说明"
     },
-    "remoteDisconnect": "断开远程",
+    "remoteDisconnect": "断开",
     "remotePairing": "配对链接",
-    "remoteHint": "粘贴可信服务器的完整配对链接，端口已包含在内。",
+    "remoteHint": "粘贴服务提供的完整配对链接。可以同时连接多个服务；同一服务重新配对会替换它原来的授权。",
     "remoteSave": "保存配对",
     "remoteError": "配对未完成，请检查服务器连接，或获取新的配对链接重试。",
     "remoteNeedsAttention": "需要关注",
     "remoteUnknown": "无法读取连接设置",
-    "remoteStorageError": "无法读取连接设置，系统会自动重试。你也可以主动选择本地连接以恢复使用。",
+    "remoteStorageError": "无法读取远程连接设置，系统会自动重试。也可以清除全部远程连接后重新配对，本机连接不受影响。",
     "remoteExpires": "授权到期时间：{{date}}",
     "remoteRenewing": "正在续期浏览器授权…",
     "remoteRenewalFailed": "续期暂未成功，可能是网络或服务异常。系统会自动重试，现有授权在到期前仍可使用。",
@@ -143,11 +143,11 @@
     "connectionDestination": "将连接到：{{address}}",
     "connectionPortHint": "留空恢复默认端口 {{port}}。",
     "connectionSaveWarning": "保存后会结束当前任务，并在连接开启时重新连接。",
-    "remoteDisconnectWarning": "断开后结束远程任务。授权到期前可以在这里直接恢复。",
+    "remoteDisconnectWarning": "断开后结束这个服务的任务，再连接需要新的配对链接。",
     "connectionCancel": "取消修改",
     "remoteDisconnectError": "断开远程失败，请重试。",
     "localSettingError": "本机设置保存失败，请重试。",
-    "remoteDisconnected": "已断开远程连接。",
+    "remoteDisconnected": "已断开该服务。",
     "connectionPortSaved": "端口已保存。",
     "remoteUnreachable": "无法连接远程服务，请检查服务器、网络或授权状态。",
     "remoteSaving": "正在配对…",
@@ -204,7 +204,6 @@
       "replaceTitle": "替换当前配对？",
       "replaceConfirm": "这台 bsk 已配对。替换成功后当前任务会结束；如果链接被拒绝，原配对继续有效。",
       "confirmReplace": "继续配对",
-      "resumeRemote": "切回远程",
       "message": {
         "unpaired": "连接身份尚未验证，可能被本机恶意程序冒充。建议配对使用，未配对也可继续使用。",
         "pairing_required": "在终端运行 bsk daemon pair，将输出的链接粘贴到下方，完成本机配对。",
@@ -215,7 +214,9 @@
         "daemon_too_old": "本机 bsk 版本过旧，不支持安全连接。请运行 bsk update 后重试。",
         "busy": "另一个连接正在验证此设备，请稍后重试。"
       }
-    }
+    },
+    "remoteClearAll": "清除全部远程连接",
+    "remoteNone": "还没有连接远程服务。"
   },
   "controlOverlay": {
     "minimize": "收起控制面板",

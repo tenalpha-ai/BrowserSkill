@@ -118,14 +118,14 @@
       "openAgentWindowMinimizedScope": "Salvo automaticamente para este perfil do navegador. Aplica-se a novas janelas do agente em segundo plano; sessões explícitas em primeiro plano e a gravação de ações continuam abrindo de forma visível.",
       "openAgentWindowMinimizedInfoLabel": "Sobre abrir janelas do agente minimizadas"
     },
-    "remoteDisconnect": "Desconectar remoto",
+    "remoteDisconnect": "Desconectar",
     "remotePairing": "Link de pareamento",
-    "remoteHint": "Cole o link de pareamento completo de um servidor confiável. A porta está incluída.",
+    "remoteHint": "Cole o link de pareamento completo de um servidor confiável. Você pode conectar vários servidores; parear o mesmo servidor de novo substitui a autorização anterior.",
     "remoteSave": "Salvar pareamento",
     "remoteError": "O pareamento não foi concluído. Verifique a conexão com o servidor ou tente um novo link de pareamento.",
     "remoteNeedsAttention": "Requer atenção",
     "remoteUnknown": "Configurações de conexão indisponíveis",
-    "remoteStorageError": "Não foi possível ler as configurações de conexão. O BrowserSkill tentará novamente. Você também pode selecionar explicitamente o daemon local para recuperar.",
+    "remoteStorageError": "Não foi possível ler as configurações de conexão remota. A extensão tentará novamente. Você também pode limpar todas as conexões remotas e parear de novo; a conexão local não é afetada.",
     "remoteExpires": "A autorização expira: {{date}}",
     "remoteRenewing": "Renovando a autorização do navegador…",
     "remoteRenewalFailed": "A renovação não conseguiu alcançar o serviço ou não foi concluída com sucesso. O BrowserSkill tentará novamente; a autorização atual continua utilizável até expirar.",
@@ -143,11 +143,11 @@
     "connectionDestination": "Conectar a: {{address}}",
     "connectionPortHint": "Deixe em branco para restaurar a porta padrão, {{port}}.",
     "connectionSaveWarning": "Salvar encerra as tarefas atuais e reconecta se o interruptor de conexão estiver ativado.",
-    "remoteDisconnectWarning": "Desconectar encerra as tarefas remotas. Você pode retomar aqui antes de a autorização expirar.",
+    "remoteDisconnectWarning": "Encerra as tarefas deste servidor. Para reconectar é preciso um novo link de pareamento.",
     "connectionCancel": "Cancelar alterações",
     "remoteDisconnectError": "Não foi possível desconectar o remoto. Tente novamente.",
     "localSettingError": "Não foi possível salvar as configurações locais. Tente novamente.",
-    "remoteDisconnected": "Remoto desconectado.",
+    "remoteDisconnected": "Servidor desconectado.",
     "connectionPortSaved": "Porta salva.",
     "remoteUnreachable": "Não é possível conectar ao serviço remoto. Verifique o servidor, a rede ou o status da autorização.",
     "remoteSaving": "Pareando…",
@@ -204,7 +204,6 @@
       "replaceTitle": "Substituir pareamento?",
       "replaceConfirm": "Este bsk já está pareado. Uma substituição bem-sucedida encerrará as tarefas atuais. Se o link for rejeitado, o pareamento atual continuará válido.",
       "confirmReplace": "Continuar pareamento",
-      "resumeRemote": "Voltar ao servidor remoto",
       "message": {
         "unpaired": "A identidade da conexão não foi verificada. Um programa local malicioso pode se passar por uma das partes. O pareamento é recomendado, mas você pode continuar sem ele.",
         "pairing_required": "Execute bsk daemon pair no terminal e cole o link abaixo.",
@@ -215,7 +214,9 @@
         "daemon_too_old": "O bsk é antigo demais para uma conexão segura. Execute bsk update e tente novamente.",
         "busy": "Outra conexão está verificando este dispositivo. Tente novamente em instantes."
       }
-    }
+    },
+    "remoteClearAll": "Limpar todas as conexões remotas",
+    "remoteNone": "Nenhum servidor remoto conectado ainda."
   },
   "controlOverlay": {
     "minimize": "Minimizar controles",

@@ -1,7 +1,6 @@
 import { LocalAuthError } from "@/transport/local-auth";
 import { readLocalState, setSkipLocalVerification } from "@/transport/local-credentials";
 import { verifyLocalPairing } from "@/transport/pairing-verifier";
-import { writeRemoteConnection } from "@/transport/remote-storage";
 import type { WSTransport } from "@/transport/ws-transport";
 import type { ConnectionController } from "./connection-controller";
 import { getOrCreateInstanceId, setDaemonPort } from "./instance-id";
@@ -40,7 +39,6 @@ export function attachLocalPairing(controller: ConnectionController, transport: 
             chrome.runtime.getURL("").replace(/\/$/, ""),
           );
           await setDaemonPort(Number(new URL(result.endpoint).port || "80"));
-          await writeRemoteConnection(null);
           transport.resetAuthenticationBackoff();
           await controller.retryConnection();
           return { ok: true };

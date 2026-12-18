@@ -118,14 +118,14 @@
       "openAgentWindowMinimizedScope": "自動儲存至目前瀏覽器設定檔，對新建的背景 Agent 視窗生效；明確以前景開啟的工作階段與操作錄製仍會正常顯示視窗。",
       "openAgentWindowMinimizedInfoLabel": "最小化開啟 Agent 視窗說明"
     },
-    "remoteDisconnect": "中斷遠端",
+    "remoteDisconnect": "中斷",
     "remotePairing": "配對連結",
-    "remoteHint": "貼上可信伺服器的完整配對連結，連接埠已包含在內。",
+    "remoteHint": "貼上服務提供的完整配對連結。可以同時連線多個服務；同一服務重新配對會取代它原本的授權。",
     "remoteSave": "儲存配對",
     "remoteError": "配對未完成，請檢查伺服器連線，或取得新的配對連結後重試。",
     "remoteNeedsAttention": "需要注意",
     "remoteUnknown": "無法讀取連線設定",
-    "remoteStorageError": "無法讀取連線設定，系統會自動重試。你也可以主動選擇本機連線以復原使用。",
+    "remoteStorageError": "無法讀取遠端連線設定，系統會自動重試。也可以清除全部遠端連線後重新配對，本機連線不受影響。",
     "remoteExpires": "授權到期時間：{{date}}",
     "remoteRenewing": "正在續期瀏覽器授權…",
     "remoteRenewalFailed": "續期未能連上服務，或未能順利完成。系統會自動重試，現有授權在到期前仍可使用。",
@@ -143,11 +143,11 @@
     "connectionDestination": "將連線至：{{address}}",
     "connectionPortHint": "留空以還原預設連接埠 {{port}}。",
     "connectionSaveWarning": "儲存後會結束目前的工作，並在連線開關開啟時重新連線。",
-    "remoteDisconnectWarning": "中斷後會結束遠端任務。授權到期前可以在這裡直接恢復。",
+    "remoteDisconnectWarning": "中斷後結束這個服務的任務，再連線需要新的配對連結。",
     "connectionCancel": "取消變更",
     "remoteDisconnectError": "中斷遠端失敗，請重試。",
     "localSettingError": "本機設定儲存失敗，請重試。",
-    "remoteDisconnected": "已中斷遠端連線。",
+    "remoteDisconnected": "已中斷該服務。",
     "connectionPortSaved": "連接埠已儲存。",
     "remoteUnreachable": "無法連線至遠端服務，請檢查伺服器、網路或授權狀態。",
     "remoteSaving": "正在配對…",
@@ -204,7 +204,6 @@
       "replaceTitle": "取代目前配對？",
       "replaceConfirm": "這台 bsk 已配對。取代成功後目前工作將結束；若連結遭拒，原配對仍然有效。",
       "confirmReplace": "繼續配對",
-      "resumeRemote": "切回遠端",
       "message": {
         "unpaired": "連線身分尚未驗證，可能遭本機惡意程式冒充。建議配對使用；未配對仍可繼續使用。",
         "pairing_required": "在終端機執行 bsk daemon pair，將輸出的連結貼到下方，完成本機配對。",
@@ -215,7 +214,9 @@
         "daemon_too_old": "本機 bsk 版本過舊，不支援安全連線。請執行 bsk update 後重試。",
         "busy": "另一條連線正在驗證此裝置，請稍後重試。"
       }
-    }
+    },
+    "remoteClearAll": "清除全部遠端連線",
+    "remoteNone": "尚未連線任何遠端服務。"
   },
   "controlOverlay": {
     "minimize": "收合控制面板",

@@ -9,14 +9,12 @@ import {
   LOCAL_PAIRING_FRAGMENT_PREFIX,
 } from "@/transport/generated/methods";
 import type { RemoteEndpoint } from "@/transport/remote-endpoint";
-import { readRemoteConnection, readSavedRemoteConnection } from "@/transport/remote-storage";
+import { readRemoteConnections } from "@/transport/remote-storage";
 import { ConnectionSettings } from "./connection-settings";
 
 vi.mock("@/transport/remote-storage", () => ({
   REMOTE_CONNECTION_REVISION: "revision",
-  REMOTE_CONNECTION_MODE: "mode",
-  readRemoteConnection: vi.fn(),
-  readSavedRemoteConnection: vi.fn(),
+  readRemoteConnections: vi.fn(),
 }));
 vi.mock("./local-pairing", async (original) => ({
   ...(await original<typeof import("./local-pairing")>()),
@@ -36,7 +34,7 @@ const endpoint: RemoteEndpoint = {
   renewAfter: "2098-01-01T00:00:00Z",
 };
 const pairing = `wss://other.example:8443/extension#${"c".repeat(43)}`;
-let remote: RemoteEndpoint | null;
+let remotes: RemoteEndpoint[];
 let storageFails: boolean;
 let portWriteFails: boolean;
 let store: Record<string, unknown>;
@@ -46,7 +44,7 @@ function notify(changes: Record<string, chrome.storage.StorageChange>) {
 }
 
 beforeEach(() => {
-  remote = null;
+  remotes = [];
   storageFails = false;
   portWriteFails = false;
   store = {
@@ -60,22 +58,26 @@ beforeEach(() => {
       policy: { skip: false },
       devices: [],
     });
-  vi.mocked(readSavedRemoteConnection)
-    .mockReset()
-    .mockImplementation(async () => remote);
-  vi.mocked(readRemoteConnection)
+  vi.mocked(readRemoteConnections)
     .mockReset()
     .mockImplementation(async () => {
       if (storageFails) throw new Error("Storage unavailable");
-      return remote;
+      return remotes;
     });
   const runtime = {
     lastError: undefined as { message: string } | undefined,
-    sendMessage: vi.fn(async ({ pairing }: { pairing: string | null }) => {
-      remote = pairing === null ? null : { ...endpoint, url: pairing.split("#")[0] };
+    sendMessage: vi.fn(async (message: { pairing?: string; remove?: string | null }) => {
       storageFails = false;
-      notify({ mode: { newValue: remote ? "remote" : "local" } });
-      return { url: remote?.url ?? null };
+      let reply: unknown = { ok: true };
+      if (typeof message.pairing === "string") {
+        const url = message.pairing.split("#")[0];
+        remotes = [...remotes.filter((e) => e.url !== url), { ...endpoint, url }];
+        reply = { url };
+      } else {
+        remotes = message.remove === null ? [] : remotes.filter((e) => e.url !== message.remove);
+      }
+      notify({ revision: { newValue: crypto.randomUUID() } });
+      return reply;
     }),
   };
   vi.stubGlobal("chrome", {
@@ -119,6 +121,11 @@ async function choose(name: "本机" | "远程") {
   const button = screen.getByRole("button", { name });
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(button);
+}
+function remoteItems() {
+  return [...document.querySelectorAll('[data-slot="popup-remote-item"] [title^="wss://"]')].map(
+    (item) => item.textContent,
+  );
 }
 function submit() {
   fireEvent.submit(document.querySelector("form")!);
@@ -165,7 +172,7 @@ it("local: gives the pairing steps behind an info icon and keeps the remote hint
   expect(document.querySelector("form")?.textContent).not.toContain("自动识别");
   await choose("远程");
   expect(screen.queryByRole("button", { name: "配对链接说明" })).toBeNull();
-  expect(screen.getByText("粘贴可信服务器的完整配对链接，端口已包含在内。")).toBeTruthy();
+  expect(screen.getByText(/可以同时连接多个服务/)).toBeTruthy();
 });
 
 it("only changes the form until saved, and cancels both mode and port drafts without writes", async () => {
@@ -198,9 +205,7 @@ it("submits pairing on Enter, preserves the disabled switch and shows the config
     pairing,
   });
   expect(chrome.storage.local.set).not.toHaveBeenCalled();
-  expect(document.querySelector('[data-slot="popup-current-connection"]')?.textContent).toBe(
-    "远程 · wss://other.example:8443/extension",
-  );
+  expect(remoteItems()).toEqual(["other.example:8443"]);
   expect((screen.getByLabelText("配对链接") as HTMLInputElement).value).toBe("");
   expect(document.body.textContent).not.toContain(pairing.split("#")[1]);
 });
@@ -236,29 +241,27 @@ it("shows progress and prevents duplicate pairing while the request is pending",
   );
   expect((screen.getByRole("button", { name: "本机" }) as HTMLButtonElement).disabled).toBe(true);
   await act(async () => {
-    remote = endpoint;
+    remotes = [endpoint];
     finish({ url: endpoint.url });
   });
   expect(await screen.findByText("配对成功。")).toBeTruthy();
 });
 
 it("keeps the current grant and draft when pairing fails", async () => {
-  remote = endpoint;
+  remotes = [endpoint];
   vi.mocked(chrome.runtime.sendMessage).mockResolvedValueOnce({ error: "Unable to pair" });
   render(<ConnectionSettings connectionEnabled />);
   await choose("远程");
   fireEvent.change(screen.getByLabelText("配对链接"), { target: { value: pairing } });
   submit();
   expect(await screen.findByText(/配对未完成/)).toBeTruthy();
-  expect(document.querySelector('[data-slot="popup-current-connection"]')?.textContent).toBe(
-    `远程 · ${endpoint.url}`,
-  );
+  expect(remoteItems()).toEqual(["browser.example"]);
   expect((screen.getByLabelText("配对链接") as HTMLInputElement).value).toBe(pairing);
-  expect(remote).toBe(endpoint);
+  expect(remotes).toEqual([endpoint]);
 });
 
 it("saving local settings never touches the remote grant", async () => {
-  remote = endpoint;
+  remotes = [endpoint];
   render(<ConnectionSettings connectionEnabled />);
   await choose("本机");
   fireEvent.change(screen.getByLabelText("本机端口"), { target: { value: "65536" } });
@@ -270,51 +273,70 @@ it("saving local settings never touches the remote grant", async () => {
   submit();
   expect(await screen.findByText("端口保存失败，请重试。")).toBeTruthy();
   expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
-  expect(remote).toBe(endpoint);
+  expect(remotes).toEqual([endpoint]);
   portWriteFails = false;
   submit();
   expect(await screen.findByText(/端口已保存/)).toBeTruthy();
   expect(store[STORAGE_KEYS.DAEMON_PORT]).toBe(53300);
-  expect(remote).toBe(endpoint);
+  expect(remotes).toEqual([endpoint]);
   expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
 });
 
-it("disconnects remote from the remote tab and leaves the local connection on", async () => {
-  remote = endpoint;
+it("pairing a second server keeps the first and lists both", async () => {
+  remotes = [endpoint];
   render(<ConnectionSettings connectionEnabled />);
-  fireEvent.click(await screen.findByRole("button", { name: "断开远程" }));
-  expect(await screen.findByText("已断开远程连接。")).toBeTruthy();
-  expect(remote).toBeNull();
+  await choose("远程");
+  fireEvent.change(screen.getByLabelText("配对链接"), { target: { value: pairing } });
+  submit();
+  expect(await screen.findByText("配对成功。")).toBeTruthy();
+  expect(remoteItems()).toEqual(["browser.example", "other.example:8443"]);
+  expect(document.querySelector('[data-slot="popup-connection-settings"]')?.textContent).toContain(
+    "远程 ×2",
+  );
+});
+
+it("disconnects one remote server and leaves the others and the local connection on", async () => {
+  remotes = [endpoint, { ...endpoint, url: "wss://other.example:8443/extension" }];
+  render(<ConnectionSettings connectionEnabled />);
+  fireEvent.click(await screen.findByRole("button", { name: "断开 browser.example" }));
+  expect(await screen.findByText("已断开该服务。")).toBeTruthy();
   expect(chrome.runtime.sendMessage).toHaveBeenCalledExactlyOnceWith({
     kind: "bsk-remote-authorization",
-    pairing: null,
+    remove: endpoint.url,
   });
+  expect(remoteItems()).toEqual(["other.example:8443"]);
   expect(store[STORAGE_KEYS.LOCAL_CONNECTION]).toBe(true);
 });
 
-it("recovers from unreadable remote storage by disconnecting remote", async () => {
+it("shows an empty remote list with the pairing input ready", async () => {
+  render(<ConnectionSettings connectionEnabled />);
+  await choose("远程");
+  expect(screen.getByText("还没有连接远程服务。")).toBeTruthy();
+  expect(screen.getByLabelText("配对链接")).toBeTruthy();
+});
+
+it("recovers from unreadable remote storage by clearing every remote grant", async () => {
   storageFails = true;
   render(<ConnectionSettings connectionEnabled />);
-  expect((await screen.findByRole("alert")).textContent).toContain("无法读取连接设置");
-  expect(screen.getByText("无法读取连接设置")).toBeTruthy();
-  fireEvent.click(await screen.findByRole("button", { name: "断开远程" }));
-  expect(await screen.findByText("已断开远程连接。")).toBeTruthy();
+  expect((await screen.findByRole("alert")).textContent).toContain("无法读取远程连接设置");
+  fireEvent.click(await screen.findByRole("button", { name: "清除全部远程连接" }));
+  expect(await screen.findByText("已断开该服务。")).toBeTruthy();
   expect(chrome.runtime.sendMessage).toHaveBeenCalledExactlyOnceWith({
     kind: "bsk-remote-authorization",
-    pairing: null,
+    remove: null,
   });
   expect(chrome.storage.local.set).not.toHaveBeenCalled();
 });
 
 it("shows remote-specific guidance for a disconnected remote connection", async () => {
-  remote = endpoint;
+  remotes = [endpoint];
   render(<ConnectionSettings connectionEnabled disconnected />);
   expect(await screen.findByText("无法连接远程服务，请检查服务器、网络或授权状态。")).toBeTruthy();
   expect(screen.queryByText("无法连接，请确认 daemon 已启动且端口一致。")).toBeNull();
 });
 
 it("shows an expired grant and asks for a new pairing without deleting it", async () => {
-  remote = { ...endpoint, expiresAt: "2020-01-01T00:00:00Z" };
+  remotes = [{ ...endpoint, expiresAt: "2020-01-01T00:00:00Z" }];
   render(<ConnectionSettings connectionEnabled disconnected />);
   expect(await screen.findByText("授权已过期，请使用新的配对链接重新连接。")).toBeTruthy();
   expect(screen.getByText(/授权到期时间：/)).toBeTruthy();
@@ -324,7 +346,7 @@ it("shows an expired grant and asks for a new pairing without deleting it", asyn
 });
 
 it("distinguishes a failed renewal from an expired grant", async () => {
-  remote = { ...endpoint, pendingToken: "c".repeat(43), renewalFailure: "unavailable" };
+  remotes = [{ ...endpoint, pendingToken: "c".repeat(43), renewalFailure: "unavailable" }];
   render(<ConnectionSettings connectionEnabled />);
   expect(await screen.findByText(/续期暂未成功/)).toBeTruthy();
   expect(screen.queryByText(/授权已过期/)).toBeNull();
@@ -332,7 +354,7 @@ it("distinguishes a failed renewal from an expired grant", async () => {
 });
 
 it("does not declare an unconfirmed rotation invalid based on its old local expiry", async () => {
-  remote = { ...endpoint, expiresAt: "2020-01-01T00:00:00Z", pendingToken: "c".repeat(43) };
+  remotes = [{ ...endpoint, expiresAt: "2020-01-01T00:00:00Z", pendingToken: "c".repeat(43) }];
   render(<ConnectionSettings connectionEnabled />);
   expect(await screen.findByText(/此前续期可能已成功/)).toBeTruthy();
   expect(screen.queryByText("授权已过期，请使用新的配对链接重新连接。")).toBeNull();
@@ -496,20 +518,6 @@ it("unpaired: keeps the advice behind a warning icon and offers optional pairing
   fireEvent.click(toggle);
   expect(document.querySelector('[data-slot="local-pairing-notice"]')).toBeNull();
 });
-it("remote: resumes retained authorization before expiry without asking for a new link", async () => {
-  vi.mocked(readSavedRemoteConnection).mockResolvedValue(endpoint);
-  render(<ConnectionSettings connectionEnabled />);
-  await choose("远程");
-  expect(screen.getByText(/授权到期时间/)).toBeTruthy();
-  vi.mocked(chrome.runtime.sendMessage).mockResolvedValueOnce({ url: endpoint.url });
-  fireEvent.click(screen.getByText("切回远程"));
-  await screen.findByText("配对成功。");
-  expect(chrome.runtime.sendMessage).toHaveBeenCalledExactlyOnceWith({
-    kind: "bsk-remote-authorization",
-    resume: true,
-  });
-});
-
 it("local connection: off by default hides local pairing, and the switch persists the choice", async () => {
   delete store[STORAGE_KEYS.LOCAL_CONNECTION];
   render(<ConnectionSettings connectionEnabled disconnected />);

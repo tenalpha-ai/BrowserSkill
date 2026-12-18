@@ -118,14 +118,14 @@
       "openAgentWindowMinimizedScope": "이 브라우저 프로필에 자동 저장되며 새 백그라운드 Agent 창에 적용됩니다. 명시적인 포그라운드 세션과 작업 기록은 계속 화면에 표시된 상태로 열립니다.",
       "openAgentWindowMinimizedInfoLabel": "Agent 창 최소화 열기 안내"
     },
-    "remoteDisconnect": "원격 연결 끊기",
+    "remoteDisconnect": "연결 해제",
     "remotePairing": "페어링 링크",
-    "remoteHint": "신뢰하는 서버의 전체 페어링 링크를 붙여 넣으세요. 포트가 링크에 포함되어 있습니다.",
+    "remoteHint": "신뢰할 수 있는 서버의 전체 페어링 링크를 붙여 넣으세요. 여러 서버에 동시에 연결할 수 있으며, 같은 서버를 다시 페어링하면 이전 권한이 대체됩니다.",
     "remoteSave": "페어링 저장",
     "remoteError": "페어링을 완료하지 못했습니다. 서버 연결을 확인하거나 새 페어링 링크로 다시 시도하세요.",
     "remoteNeedsAttention": "확인 필요",
     "remoteUnknown": "연결 설정을 읽을 수 없음",
-    "remoteStorageError": "연결 설정을 읽을 수 없습니다. 자동으로 재시도합니다. 로컬 연결을 직접 선택하여 복구할 수도 있습니다.",
+    "remoteStorageError": "원격 연결 설정을 읽을 수 없습니다. 확장 프로그램이 자동으로 다시 시도합니다. 모든 원격 연결을 지우고 다시 페어링할 수도 있으며, 로컬 연결에는 영향이 없습니다.",
     "remoteExpires": "인증 만료 시간: {{date}}",
     "remoteRenewing": "브라우저 인증을 갱신하는 중…",
     "remoteRenewalFailed": "네트워크 또는 서비스 문제로 갱신하지 못했습니다. 자동으로 재시도하며 기존 인증은 만료 전까지 사용할 수 있습니다.",
@@ -143,11 +143,11 @@
     "connectionDestination": "연결 대상: {{address}}",
     "connectionPortHint": "비워 두면 기본 포트 {{port}}을 사용합니다.",
     "connectionSaveWarning": "저장하면 현재 작업이 종료됩니다. 연결 스위치가 켜져 있으면 다시 연결합니다.",
-    "remoteDisconnectWarning": "연결을 끊으면 원격 작업이 종료됩니다. 인증 만료 전에는 여기서 다시 연결할 수 있습니다.",
+    "remoteDisconnectWarning": "이 서버의 작업을 종료합니다. 다시 연결하려면 새 페어링 링크가 필요합니다.",
     "connectionCancel": "변경 취소",
     "remoteDisconnectError": "원격 연결을 끊지 못했습니다. 다시 시도하세요.",
     "localSettingError": "로컬 설정을 저장하지 못했습니다. 다시 시도하세요.",
-    "remoteDisconnected": "원격 연결을 끊었습니다.",
+    "remoteDisconnected": "서버 연결을 해제했습니다.",
     "connectionPortSaved": "포트를 저장했습니다.",
     "remoteUnreachable": "원격 서비스에 연결할 수 없습니다. 서버, 네트워크 또는 인증 상태를 확인하세요.",
     "remoteSaving": "페어링 중…",
@@ -204,7 +204,6 @@
       "replaceTitle": "현재 페어링을 교체할까요?",
       "replaceConfirm": "이 bsk는 이미 페어링되어 있습니다. 교체가 성공하면 현재 작업이 종료됩니다. 링크가 거부되면 기존 페어링이 유지됩니다.",
       "confirmReplace": "페어링 계속",
-      "resumeRemote": "원격으로 돌아가기",
       "message": {
         "unpaired": "연결 상대의 신원이 확인되지 않았습니다. 로컬 악성 프로그램이 상대를 사칭할 수 있습니다. 페어링을 권장하지만 하지 않아도 계속 사용할 수 있습니다.",
         "pairing_required": "터미널에서 bsk daemon pair를 실행하고 아래에 링크를 붙여 넣으세요.",
@@ -215,7 +214,9 @@
         "daemon_too_old": "bsk 버전이 오래되어 안전하게 연결할 수 없습니다. bsk update 실행 후 다시 시도하세요.",
         "busy": "다른 연결이 이 기기를 검증 중입니다. 잠시 후 다시 시도하세요."
       }
-    }
+    },
+    "remoteClearAll": "모든 원격 연결 지우기",
+    "remoteNone": "연결된 원격 서버가 없습니다."
   },
   "controlOverlay": {
     "minimize": "제어 패널 최소화",

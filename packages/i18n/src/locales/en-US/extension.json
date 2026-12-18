@@ -135,6 +135,8 @@
     "connectionSettings": "Connection settings",
     "connectionMode": "Connection mode",
     "connectionLocal": "Local",
+    "localConnectionLabel": "Connect to local bsk",
+    "localConnectionHint": "Lets bsk running on this computer use the browser through this extension. Keep it off if the store BrowserSkill is installed.",
     "connectionRemote": "Remote",
     "connectionCurrent": "{{mode}} · {{address}}",
     "connectionLoading": "Reading connection settings…",

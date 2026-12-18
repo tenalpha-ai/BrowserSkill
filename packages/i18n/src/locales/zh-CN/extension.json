@@ -135,6 +135,8 @@
     "connectionSettings": "连接设置",
     "connectionMode": "连接方式",
     "connectionLocal": "本机",
+    "localConnectionLabel": "连接本机 bsk",
+    "localConnectionHint": "让你在这台电脑上运行的 bsk 也通过这个扩展使用浏览器。已装商店版 BrowserSkill 时保持关闭。",
     "connectionRemote": "远程",
     "connectionCurrent": "{{mode}} · {{address}}",
     "connectionLoading": "正在读取连接设置…",

@@ -118,6 +118,11 @@ export default defineBackground(() => {
   let localUrlReady = false;
   let requestedConnection: { key: string; remote: boolean } | null = null;
   let userConnectionEnabled = true;
+  // Off by default: the store BrowserSkill keeps serving the person's own local bsk.
+  let localEnabled = false;
+  // Enable flags reach the controllers through attach() until it has run;
+  // setting them earlier would pin them before the stored preference loads.
+  let attached = false;
   const authenticateLocal = createLocalAuthenticator({
     instanceId: () => getOrCreateInstanceId(),
     origin: chrome.runtime.getURL("").replace(/\/$/, ""),
@@ -153,8 +158,8 @@ export default defineBackground(() => {
   const transport = new MultiTransport();
   transport.addLink(LOCAL_LINK, localLink);
   transport.addLink(REMOTE_LINK, remoteLink);
-  /** The connection the popup reports: the remote gateway once it is authorized. */
-  const primaryController = () => (remoteEndpoint ? remoteController : controller);
+  /** The connection the popup reports: the remote gateway once authorized or while local is off. */
+  const primaryController = () => (remoteEndpoint || !localEnabled ? remoteController : controller);
   const sessions = new SessionManager({
     remote: (sessionId) => linkOfSession(sessionId) === REMOTE_LINK,
   });
@@ -391,7 +396,8 @@ export default defineBackground(() => {
         key: JSON.stringify([localUrl, remote?.url ?? null, remote?.deviceId ?? null]),
         remote: remote !== null,
       };
-      if (localKey !== localUrl) {
+      localEnabled = localUrl !== null;
+      if (localUrl !== null && localKey !== localUrl) {
         localKey = localUrl;
         void controller.reconfigureTransport(localUrl, () => {
           localUrlReady = true;
@@ -399,6 +405,7 @@ export default defineBackground(() => {
           localLink.setUrl(localUrl);
         });
       }
+      if (attached) void controller.setConnectionEnabled(localEnabled && userConnectionEnabled);
       const nextRemoteKey = remote ? JSON.stringify([remote.url, remote.deviceId ?? null]) : null;
       if (nextRemoteKey === remoteKey) {
         // Credential rotation for the same device must not end its tasks.
@@ -412,7 +419,8 @@ export default defineBackground(() => {
         remoteLink.resetAuthenticationBackoff();
         if (remote) remoteLink.setUrl(remote.url);
       });
-      void remoteController.setConnectionEnabled(remote !== null && userConnectionEnabled);
+      if (attached)
+        void remoteController.setConnectionEnabled(remote !== null && userConnectionEnabled);
     },
     () => {
       console.error("[connection] invalid connection preference");
@@ -422,7 +430,7 @@ export default defineBackground(() => {
         void remoteController.reconfigureTransport("unavailable", () => {
           remoteEndpoint = null;
         });
-        void remoteController.setConnectionEnabled(false);
+        if (attached) void remoteController.setConnectionEnabled(false);
       }
     },
   );
@@ -950,10 +958,11 @@ export default defineBackground(() => {
       void ensureFirefoxSitePermissionsPrompt();
     }
     userConnectionEnabled = connectionEnabled;
+    attached = true;
     const localHooks = scopedCleanup(localCleanup);
     const remoteHooks = scopedCleanup(remoteCleanup);
     await Promise.all([
-      controller.attach(localLink, browserMeta, connectionEnabled, {
+      controller.attach(localLink, browserMeta, connectionEnabled && localEnabled, {
         beforeDisconnect: localHooks,
         onDisconnected: localHooks,
       }),
@@ -1039,7 +1048,12 @@ export default defineBackground(() => {
     const postSnapshot = () => {
       post({
         kind: "snapshot",
-        data: { ...primaryController().snapshot(), sessionCount: sessions.list().length },
+        data: {
+          ...primaryController().snapshot(),
+          // The popup switch is the person's preference, not one link's state.
+          connectionEnabled: userConnectionEnabled,
+          sessionCount: sessions.list().length,
+        },
       });
     };
     const offLocal = controller.subscribe(postSnapshot);
@@ -1069,7 +1083,7 @@ export default defineBackground(() => {
             .catch((err) => console.error("[browser-skill] label update failed", err));
         } else if (msg.kind === "set_connection_enabled") {
           userConnectionEnabled = msg.value;
-          void controller.setConnectionEnabled(msg.value);
+          void controller.setConnectionEnabled(msg.value && localEnabled);
           void remoteController.setConnectionEnabled(msg.value && remoteEndpoint !== null);
           // Persist user intent in message order, independently of slow cleanup.
           preferenceWrites = preferenceWrites

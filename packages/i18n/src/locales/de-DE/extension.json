@@ -135,6 +135,8 @@
     "connectionSettings": "Verbindungseinstellungen",
     "connectionMode": "Verbindungsmodus",
     "connectionLocal": "Lokal",
+    "localConnectionLabel": "Mit lokalem bsk verbinden",
+    "localConnectionHint": "Lässt bsk auf diesem Computer den Browser über diese Erweiterung nutzen. Ausgeschaltet lassen, wenn BrowserSkill aus dem Store installiert ist.",
     "connectionRemote": "Remote",
     "connectionCurrent": "{{mode}} · {{address}}",
     "connectionLoading": "Verbindungseinstellungen werden gelesen…",

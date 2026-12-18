@@ -7,9 +7,12 @@ import {
 } from "@/transport/remote-storage";
 import { STORAGE_KEYS } from "./instance-id";
 
-/** Report the local daemon URL and the remote grant; both connections run side by side. */
+/**
+ * Report the local daemon URL (null while the local connection is switched off)
+ * and the remote grant; both connections run side by side.
+ */
 export function watchDaemonConnection(
-  onChange: (localUrl: string, remote: RemoteEndpoint | null) => void,
+  onChange: (localUrl: string | null, remote: RemoteEndpoint | null) => void,
   onError: () => void = () => console.error("[connection] invalid connection preference"),
 ) {
   let disposed = false;
@@ -25,9 +28,15 @@ export function watchDaemonConnection(
     clearTimeout(retry);
     const current = ++revision;
     try {
-      const values = await chrome.storage.local.get(STORAGE_KEYS.DAEMON_PORT);
+      const values = await chrome.storage.local.get([
+        STORAGE_KEYS.DAEMON_PORT,
+        STORAGE_KEYS.LOCAL_CONNECTION,
+      ]);
       if (disposed || revision !== current) return;
-      const localUrl = resolveDaemonWsUrl(normalizeDaemonPort(values[STORAGE_KEYS.DAEMON_PORT]));
+      const localUrl =
+        values[STORAGE_KEYS.LOCAL_CONNECTION] === true
+          ? resolveDaemonWsUrl(normalizeDaemonPort(values[STORAGE_KEYS.DAEMON_PORT]))
+          : null;
       // Invalid remote state blocks the remote connection only, never redirects it locally.
       const remote = await readRemoteConnection().then(
         (endpoint) => ({ endpoint, ok: true }),
@@ -52,6 +61,7 @@ export function watchDaemonConnection(
     if (
       area === "local" &&
       (changes[STORAGE_KEYS.DAEMON_PORT] ||
+        changes[STORAGE_KEYS.LOCAL_CONNECTION] ||
         changes[REMOTE_CONNECTION_REVISION] ||
         changes[REMOTE_CONNECTION_MODE])
     ) {

@@ -121,7 +121,8 @@ describe("App", () => {
     render(<App />);
 
     expect(screen.getByText("未连接")).toBeTruthy();
-    expect(screen.getByText("无法连接，请确认 daemon 已启动且端口一致。")).toBeTruthy();
+    // The local connection is off by default, so no daemon hint is due.
+    expect(screen.queryByText("无法连接，请确认 daemon 已启动且端口一致。")).toBeNull();
     expect(screen.queryByText("请先打开 BrowserSkill。")).toBeNull();
   });
 
@@ -621,7 +622,7 @@ describe("App", () => {
 
 describe("control hints toggle", () => {
   function stubChromeStorage(initial: Record<string, unknown> = {}) {
-    const store = { ...initial };
+    const store: Record<string, unknown> = { [STORAGE_KEYS.LOCAL_CONNECTION]: true, ...initial };
     vi.stubGlobal("chrome", {
       runtime: { lastError: undefined },
       storage: {
@@ -719,7 +720,7 @@ describe("control hints toggle", () => {
 
 describe("daemon port input", () => {
   function stubChromeStorage(initial: Record<string, unknown> = {}) {
-    const store = { ...initial };
+    const store: Record<string, unknown> = { [STORAGE_KEYS.LOCAL_CONNECTION]: true, ...initial };
     vi.stubGlobal("chrome", {
       runtime: { lastError: undefined },
       storage: {

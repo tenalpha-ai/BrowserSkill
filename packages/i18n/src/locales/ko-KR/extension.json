@@ -135,6 +135,8 @@
     "connectionSettings": "연결 설정",
     "connectionMode": "연결 방식",
     "connectionLocal": "로컬",
+    "localConnectionLabel": "로컬 bsk에 연결",
+    "localConnectionHint": "이 컴퓨터의 bsk가 이 확장 프로그램으로 브라우저를 사용하게 합니다. 스토어 버전 BrowserSkill을 설치했다면 끈 상태로 두세요.",
     "connectionRemote": "원격",
     "connectionCurrent": "{{mode}} · {{address}}",
     "connectionLoading": "연결 설정을 읽는 중…",

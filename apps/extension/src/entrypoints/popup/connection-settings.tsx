@@ -2,6 +2,11 @@ import { useTranslation } from "@browser-skill/i18n/react";
 import { Button, Input, Label } from "@browser-skill/ui";
 import { RiAlertLine } from "@remixicon/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  getLocalConnectionEnabled,
+  STORAGE_KEYS,
+  setLocalConnectionEnabled,
+} from "@/lib/instance-id";
 import { DEFAULT_DAEMON_PORT, resolveDaemonWsUrl } from "@/transport/daemon-endpoint";
 import { DEFAULT_DAEMON_WS_URL } from "@/transport/generated/methods";
 import type { LocalAuthStatus } from "@/transport/local-auth";
@@ -21,6 +26,7 @@ import {
   readLocalPairingInfo,
 } from "./local-pairing";
 import { SettingInfo } from "./setting-info";
+import { Switch } from "./switch";
 import { useDaemonPort } from "./use-daemon-port";
 
 type Mode = "local" | "remote";
@@ -53,6 +59,7 @@ export function ConnectionSettings({
   const [connection, setConnection] = useState<Connection | null>(null);
   const [savedRemote, setSavedRemote] = useState<Connection | null>(null);
   const [local, setLocal] = useState<LocalPairingInfo | null>(null);
+  const [localOn, setLocalOn] = useState(false);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const [selection, setSelection] = useState<Mode | null>(null);
@@ -72,10 +79,11 @@ export function ConnectionSettings({
   const read = useCallback(async () => {
     const current = ++revision.current;
     clearTimeout(timer.current);
-    const [remote, saved, info] = await Promise.allSettled([
+    const [remote, saved, info, localSwitch] = await Promise.allSettled([
       readRemoteConnection(),
       readSavedRemoteConnection(),
       readLocalPairingInfo(),
+      getLocalConnectionEnabled(),
     ]);
     if (!mounted.current || current !== revision.current) return;
     const publicConnection = (
@@ -91,6 +99,7 @@ export function ConnectionSettings({
     if (saved.status === "fulfilled")
       setSavedRemote(saved.value ? publicConnection(saved.value) : null);
     if (info.status === "fulfilled") setLocal(info.value);
+    if (localSwitch.status === "fulfilled") setLocalOn(localSwitch.value);
     setReady(true);
     timer.current = setTimeout(() => void read(), 30_000);
   }, []);
@@ -99,7 +108,9 @@ export function ConnectionSettings({
     const changed = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
       if (
         area === "local" &&
-        (changes[REMOTE_CONNECTION_REVISION] || changes[REMOTE_CONNECTION_MODE])
+        (changes[REMOTE_CONNECTION_REVISION] ||
+          changes[REMOTE_CONNECTION_MODE] ||
+          changes[STORAGE_KEYS.LOCAL_CONNECTION])
       ) {
         setSuccess(null);
         void read();
@@ -145,7 +156,7 @@ export function ConnectionSettings({
     !["expired", "rejected"].includes(savedRemote.status) &&
     !draft.trim();
   const dirty = mode !== activeMode || port.dirty || !!draft.trim();
-  const showInput = mode === "remote" || newLink || !paired;
+  const showInput = mode === "remote" || (localOn && (newLink || !paired));
   const statusKey = connection
     ? (
         {
@@ -268,7 +279,7 @@ export function ConnectionSettings({
   const notice =
     rejection ??
     (activeMode === "local"
-      ? skip
+      ? skip && localOn
         ? { state: "unverified_local" as const, reason: "skip" as const }
         : localAuth
       : null);
@@ -277,11 +288,15 @@ export function ConnectionSettings({
   const advisory = notice?.state === "unverified_local" && notice.reason !== "skip";
   return (
     <>
-      {disconnected && !notice && !storageError && !statusKey && (
-        <p className="mt-2 text-xs text-muted-foreground" data-slot="popup-daemon-unreachable">
-          {t(activeMode === "remote" ? "popup.remoteUnreachable" : "popup.daemonUnreachable")}
-        </p>
-      )}
+      {disconnected &&
+        (activeMode === "remote" || localOn) &&
+        !notice &&
+        !storageError &&
+        !statusKey && (
+          <p className="mt-2 text-xs text-muted-foreground" data-slot="popup-daemon-unreachable">
+            {t(activeMode === "remote" ? "popup.remoteUnreachable" : "popup.daemonUnreachable")}
+          </p>
+        )}
       {statusKey && (
         <p role="status" className="mt-2 text-xs text-muted-foreground">
           {t(`popup.${statusKey}`)}
@@ -390,6 +405,26 @@ export function ConnectionSettings({
             aria-busy={busy}
           >
             {mode === "local" && (
+              <div className="space-y-1" data-slot="popup-local-connection">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs">{t("popup.localConnectionLabel")}</span>
+                  <Switch
+                    aria-label={t("popup.localConnectionLabel")}
+                    checked={localOn}
+                    disabled={!ready || busy}
+                    onCheckedChange={(next) => {
+                      setLocalOn(next);
+                      void setLocalConnectionEnabled(next).catch(() => {
+                        setLocalOn(!next);
+                        setError("local");
+                      });
+                    }}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">{t("popup.localConnectionHint")}</p>
+              </div>
+            )}
+            {mode === "local" && localOn && (
               <>
                 {paired && (
                   <div data-slot="local-paired-info" className="rounded-lg bg-muted/50 p-2 text-xs">
@@ -603,7 +638,7 @@ export function ConnectionSettings({
               </p>
             )}
           </form>
-          {mode === "local" && (
+          {mode === "local" && localOn && (
             <LocalVerificationControls
               skip={skip}
               disabled={!local || busy}

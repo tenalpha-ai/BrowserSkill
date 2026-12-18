@@ -135,6 +135,8 @@
     "connectionSettings": "接続設定",
     "connectionMode": "接続方式",
     "connectionLocal": "ローカル",
+    "localConnectionLabel": "ローカルの bsk に接続",
+    "localConnectionHint": "このパソコンで動く bsk がこの拡張機能経由でブラウザを使えるようにします。ストア版 BrowserSkill を入れている場合はオフのままにしてください。",
     "connectionRemote": "リモート",
     "connectionCurrent": "{{mode}} · {{address}}",
     "connectionLoading": "接続設定を読み込み中…",

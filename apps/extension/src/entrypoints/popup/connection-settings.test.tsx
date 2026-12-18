@@ -49,7 +49,10 @@ beforeEach(() => {
   remote = null;
   storageFails = false;
   portWriteFails = false;
-  store = { [STORAGE_KEYS.DAEMON_PORT]: DEFAULT_DAEMON_PORT };
+  store = {
+    [STORAGE_KEYS.DAEMON_PORT]: DEFAULT_DAEMON_PORT,
+    [STORAGE_KEYS.LOCAL_CONNECTION]: true,
+  };
   listeners = new Set();
   vi.mocked(readLocalPairingInfo)
     .mockReset()
@@ -473,6 +476,11 @@ it("unpaired: keeps the advice behind a warning icon and offers optional pairing
   const help = screen.getByRole("link", { name: "为什么建议配对？" });
   expect(help.getAttribute("href")).toBe("https://browserskill.weixin.qq.com/#security");
   expect(help.getAttribute("target")).toBe("_blank");
+  await waitFor(() =>
+    expect(screen.getByRole("switch", { name: "连接本机 bsk" }).getAttribute("aria-checked")).toBe(
+      "true",
+    ),
+  );
   fireEvent.click(screen.getByRole("button", { name: "去配对" }));
   expect(document.activeElement).toBe(screen.getByLabelText("配对链接"));
   expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
@@ -491,4 +499,18 @@ it("remote: resumes retained authorization before expiry without asking for a ne
     kind: "bsk-remote-authorization",
     resume: true,
   });
+});
+
+it("local connection: off by default hides local pairing, and the switch persists the choice", async () => {
+  delete store[STORAGE_KEYS.LOCAL_CONNECTION];
+  render(<ConnectionSettings connectionEnabled disconnected />);
+  const local = await screen.findByRole("switch", { name: "连接本机 bsk" });
+  await waitFor(() => expect((local as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.queryByLabelText("配对链接")).toBeNull();
+  expect(local.getAttribute("aria-checked")).toBe("false");
+  expect(screen.queryByLabelText("本机端口")).toBeNull();
+  expect(screen.queryByText("无法连接，请确认 daemon 已启动且端口一致。")).toBeNull();
+  fireEvent.click(local);
+  await waitFor(() => expect(store[STORAGE_KEYS.LOCAL_CONNECTION]).toBe(true));
+  expect(await screen.findByLabelText("本机端口")).toBeTruthy();
 });

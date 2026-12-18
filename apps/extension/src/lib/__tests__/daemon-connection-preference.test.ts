@@ -15,11 +15,13 @@ vi.mock("@/transport/remote-storage", () => ({
   REMOTE_CONNECTION_MODE: "mode",
 }));
 let changed: (values: unknown, area: string) => void;
+let stored: Record<string, unknown>;
 beforeEach(() => {
+  stored = { bsk_daemon_port: 1234, bsk_local_connection: true };
   vi.mocked(readRemoteConnection).mockReset();
   vi.stubGlobal("chrome", {
     storage: {
-      local: { get: async () => ({ bsk_daemon_port: 1234 }) },
+      local: { get: async () => ({ ...stored }) },
       onChanged: {
         addListener: (fn: typeof changed) => {
           changed = fn;
@@ -86,5 +88,18 @@ it("retries a failed remote read and then reports the grant", async () => {
   await vi.advanceTimersByTimeAsync(30_000);
   expect(callback).toHaveBeenLastCalledWith("ws://127.0.0.1:1234", remote);
   expect(error).toHaveBeenCalledOnce();
+  watch.dispose();
+});
+
+it("the local connection stays off until the person switches it on", async () => {
+  vi.mocked(readRemoteConnection).mockResolvedValue(null);
+  stored = { bsk_daemon_port: 1234 };
+  const callback = vi.fn();
+  const watch = watchDaemonConnection(callback);
+  await watch.ready;
+  expect(callback).toHaveBeenLastCalledWith(null, null);
+  stored.bsk_local_connection = true;
+  changed({ bsk_local_connection: { newValue: true } }, "local");
+  await vi.waitFor(() => expect(callback).toHaveBeenLastCalledWith("ws://127.0.0.1:1234", null));
   watch.dispose();
 });

@@ -178,6 +178,7 @@ it("only changes the form until saved, and cancels both mode and port drafts wit
   fireEvent.change(screen.getByLabelText("配对链接"), { target: { value: pairing } });
   expect(screen.getByText("将连接到：wss://other.example:8443/extension")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "取消修改" }));
+  await choose("本机");
   expect((screen.getByLabelText("本机端口") as HTMLInputElement).value).toBe(
     String(DEFAULT_DAEMON_PORT),
   );
@@ -256,11 +257,10 @@ it("keeps the current grant and draft when pairing fails", async () => {
   expect(remote).toBe(endpoint);
 });
 
-it("keeps the remote grant when the proposed local port is invalid or cannot be saved", async () => {
+it("saving local settings never touches the remote grant", async () => {
   remote = endpoint;
   render(<ConnectionSettings connectionEnabled />);
   await choose("本机");
-  expect(screen.getByText(/远程配对会保留/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText("本机端口"), { target: { value: "65536" } });
   submit();
   expect(await screen.findByText("请输入 1 到 65535 之间的端口号。")).toBeTruthy();
@@ -273,23 +273,32 @@ it("keeps the remote grant when the proposed local port is invalid or cannot be 
   expect(remote).toBe(endpoint);
   portWriteFails = false;
   submit();
-  expect(await screen.findByText("已切换到本机服务。")).toBeTruthy();
+  expect(await screen.findByText(/端口已保存/)).toBeTruthy();
   expect(store[STORAGE_KEYS.DAEMON_PORT]).toBe(53300);
+  expect(remote).toBe(endpoint);
+  expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+});
+
+it("disconnects remote from the remote tab and leaves the local connection on", async () => {
+  remote = endpoint;
+  render(<ConnectionSettings connectionEnabled />);
+  fireEvent.click(await screen.findByRole("button", { name: "断开远程" }));
+  expect(await screen.findByText("已断开远程连接。")).toBeTruthy();
   expect(remote).toBeNull();
   expect(chrome.runtime.sendMessage).toHaveBeenCalledExactlyOnceWith({
     kind: "bsk-remote-authorization",
     pairing: null,
   });
+  expect(store[STORAGE_KEYS.LOCAL_CONNECTION]).toBe(true);
 });
 
-it("offers explicit local recovery when remote storage cannot be read", async () => {
+it("recovers from unreadable remote storage by disconnecting remote", async () => {
   storageFails = true;
   render(<ConnectionSettings connectionEnabled />);
   expect((await screen.findByRole("alert")).textContent).toContain("无法读取连接设置");
   expect(screen.getByText("无法读取连接设置")).toBeTruthy();
-  await choose("本机");
-  submit();
-  expect(await screen.findByText("已切换到本机服务。")).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "断开远程" }));
+  expect(await screen.findByText("已断开远程连接。")).toBeTruthy();
   expect(chrome.runtime.sendMessage).toHaveBeenCalledExactlyOnceWith({
     kind: "bsk-remote-authorization",
     pairing: null,
@@ -504,6 +513,11 @@ it("remote: resumes retained authorization before expiry without asking for a ne
 it("local connection: off by default hides local pairing, and the switch persists the choice", async () => {
   delete store[STORAGE_KEYS.LOCAL_CONNECTION];
   render(<ConnectionSettings connectionEnabled disconnected />);
+  // A fresh TenAlpha install opens on the remote tab, where its pairing link goes.
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "远程" }).getAttribute("aria-pressed")).toBe("true"),
+  );
+  await choose("本机");
   const local = await screen.findByRole("switch", { name: "连接本机 bsk" });
   await waitFor(() => expect((local as HTMLButtonElement).disabled).toBe(false));
   expect(screen.queryByLabelText("配对链接")).toBeNull();

@@ -1045,6 +1045,10 @@ export default defineBackground(() => {
         console.debug("[browser-skill] popup post failed", err);
       }
     };
+    const linkStatus = (c: ConnectionController) => {
+      const snap = c.snapshot();
+      return { enabled: snap.connectionEnabled, state: snap.state, localAuth: snap.localAuth };
+    };
     const postSnapshot = () => {
       post({
         kind: "snapshot",
@@ -1053,6 +1057,7 @@ export default defineBackground(() => {
           // The popup switch is the person's preference, not one link's state.
           connectionEnabled: userConnectionEnabled,
           sessionCount: sessions.list().length,
+          links: { local: linkStatus(controller), remote: linkStatus(remoteController) },
         },
       });
     };

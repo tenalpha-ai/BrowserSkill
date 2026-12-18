@@ -2104,6 +2104,30 @@ describe("ToolDispatcher", () => {
     resolveCreate(9999);
     await flushMicrotasks();
   });
+
+  it("cancelRequestsFrom() aborts only the dropped connection's requests", async () => {
+    const { transport, deliver } = fakeTransport();
+    const sessions = new SessionManager({
+      agentWindow: {
+        create: vi.fn(() => new Promise<never>(() => {})),
+        remove: vi.fn(),
+        ensureActiveTab: vi.fn(async () => 1),
+      },
+    });
+    const dispatcher = new ToolDispatcher({ transport, sessions });
+    dispatcher.start();
+
+    deliver({ id: "local~1", method: "tool.session_start", params: { session_id: "local~aa" } });
+    deliver({ id: "r1~2", method: "tool.session_start", params: { session_id: "r1~bb" } });
+    for (let i = 0; i < 4; i += 1) await Promise.resolve();
+    const local = dispatcher.inflightAbortControllers.get("local~1");
+    const remote = dispatcher.inflightAbortControllers.get("r1~2");
+
+    dispatcher.cancelRequestsFrom("r1");
+    expect(remote?.signal.aborted).toBe(true);
+    expect(local?.signal.aborted).toBe(false);
+    dispatcher.stop();
+  });
 });
 
 async function flushMicrotasks() {

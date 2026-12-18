@@ -386,6 +386,17 @@ export class ToolDispatcher {
     }
   }
 
+  /**
+   * Abort in-flight RPCs that arrived over one daemon connection. Request ids are
+   * `<link>~<n>` under MultiTransport, so other connections keep running.
+   */
+  cancelRequestsFrom(link: string): void {
+    const prefix = `${link}~`;
+    for (const [rpcId, ac] of this.inflightAbortControllers) {
+      if (rpcId.startsWith(prefix)) ac.abort();
+    }
+  }
+
   /** Abort all in-flight RPCs (e.g. on WS disconnect, including pending session starts). */
   cancelAll(): void {
     this.connectionEpoch += 1;

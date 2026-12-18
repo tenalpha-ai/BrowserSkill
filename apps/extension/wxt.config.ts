@@ -111,6 +111,10 @@ export default defineConfig({
     }
     return {
       ...common,
+      name: "BrowserSkill (TenAlpha)",
+      // TenAlpha private distribution: this public key pins the extension id to
+      // kbdcaibagpbhgoggpcimiphdafncmcoh on every machine. The signing key stays off-repo.
+      key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtP8X+9ClLbdlBvWkmixWe7XBzzOS/2S2OCUUroAi7j9txIoXPmZfWfu+SEVC0XrPV3O8KOEEnOOLQKmxGVW68EziGZ7S9OyQDqfCwGcommfrd+CdoAl8JBjDxpYGgUWQfvDYBAki6QZAbADhd5b0Xd3WlMBEJjHcbz88NE4iw3s5TNVG6FqVE2fQInLN5F8Y/WENIVGeju77WDFNzWB3gbH6ulWw2QNB5CtjzvVKbw4Nai26jBNGBfqxedBXWF4o4pRx/m2ZR9817XMW+lWGjsZwUQT14jTkM+/fuDdYnmwh6lKOTzgUamvZDn+qstG8HNYR3FMCQ2qwv5wpm8ob+wIDAQAB",
       // Flat debugger sessions are required to address out-of-process iframes.
       minimum_chrome_version: "125",
       permissions: [

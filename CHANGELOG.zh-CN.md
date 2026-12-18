@@ -18,6 +18,8 @@ CLI 和扩展可以分别发布，能否连接由协议兼容性决定。更新�
 - `bsk open` 和 `bsk sync` 的文本状态行在有观察短别名时显示 `obs=oN`。在同一 target 会话中再次导航时，通过 `--observation` 传入当前标识。
 - 普通文本 `bsk sync` 跳过未变的缓存正文。使用 `--full` 可在指定预算内取回当前 VOM，缓存不可用时会重新读取并同步引用。
 - 将主 `SKILL.md` 入口字节上限提升至 3,500 字节，并在其中补齐高频 CLI 速查：`step`/`plan` 核心动作字段（`fill`、`select`、`press`、`wheel`、`wait-for-element`）、`open`/`navigate`/`navigate-back`/`navigate-forward`/`reload` 均需 `--observation oN`、`bsk read`/`extract` 最小示例以及常用 `bsk tab` 子命令；同时 `step`/`plan` 参数校验报错会在发出 RPC 前直接提示预期 JSON 字段格式。
+- TenAlpha 私有构建（`apps/extension`）：名称为「TenAlpha 浏览器连接」，蓝色图标，并通过 `wxt.config.ts` 中的 `key` 固定扩展 ID，可与商店版 BrowserSkill 共存。本机 daemon 连接默认关闭并有独立开关，远程连接与之并行。
+- 扩展可以同时与多个远程服务保持配对（0.8.0）。每个服务有独立的连接、会话标记（`remoteN~`）、续期和弹窗中的断开按钮。0.7 已配对远程的配置会自动迁移为单服务列表，无需重新配对。
 
 ### 修复
 

@@ -22,6 +22,8 @@ determines which versions can connect.
 - Human `bsk open` and `bsk sync` headers now show `obs=oN` when available. Pass the current ID with `--observation` for another navigation in a target-policy session.
 - Plain human `bsk sync` skips unchanged cached text. Use `--full` to request the current VOM within the token budget. A cache miss triggers a fresh read and ref synchronization.
 - Raised the canonical `SKILL.md` entry budget to 3,500 bytes and expanded the CLI quick-reference with inline `step`/`plan` action field shapes (`fill`, `select`, `press`, `wheel`, `wait-for-element`), `--observation oN` requirements across `open`/`navigate`/`navigate-back`/`navigate-forward`/`reload`, a `bsk read` / `bsk extract` minimal example, and `bsk tab` subcommands. Invalid `step`/`plan` action parameters now also echo the expected JSON shape before hitting the daemon.
+- TenAlpha private build (`apps/extension`): named "TenAlpha 浏览器连接" with a blue icon and a pinned extension id (`key` in `wxt.config.ts`), so it installs beside the store BrowserSkill. The local daemon connection is off by default and has its own switch; remote connections run alongside it.
+- The extension can stay paired with several remote servers at once (0.8.0). Each server has its own connection, session tag (`remoteN~`), renewal and disconnect button in the popup. A 0.7 profile with a remote pairing migrates to a one-server list without re-pairing.
 
 ### Fixed
 

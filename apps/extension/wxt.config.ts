@@ -45,6 +45,8 @@ export default defineConfig({
       } else if (manifest.content_scripts?.length === 0) {
         delete manifest.content_scripts;
       }
+      // WXT takes the toolbar tooltip from the popup's <title>; show the extension name instead.
+      if (manifest.action) manifest.action.default_title = manifest.name;
       if (manifest.host_permissions?.includes("<all_urls>")) {
         manifest.host_permissions = ["<all_urls>"];
       }
@@ -111,7 +113,10 @@ export default defineConfig({
     }
     return {
       ...common,
-      name: "BrowserSkill (TenAlpha)",
+      // Distinct name and blue icon so it is easy to tell apart from the store
+      // BrowserSkill, which people keep installed for their own local bsk.
+      name: "TenAlpha 浏览器连接",
+      description: "让 TenAlpha 工作台的助手使用你已登录的浏览器。由 BrowserSkill 驱动。",
       // TenAlpha private distribution: this public key pins the extension id to
       // kbdcaibagpbhgoggpcimiphdafncmcoh on every machine. The signing key stays off-repo.
       key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtP8X+9ClLbdlBvWkmixWe7XBzzOS/2S2OCUUroAi7j9txIoXPmZfWfu+SEVC0XrPV3O8KOEEnOOLQKmxGVW68EziGZ7S9OyQDqfCwGcommfrd+CdoAl8JBjDxpYGgUWQfvDYBAki6QZAbADhd5b0Xd3WlMBEJjHcbz88NE4iw3s5TNVG6FqVE2fQInLN5F8Y/WENIVGeju77WDFNzWB3gbH6ulWw2QNB5CtjzvVKbw4Nai26jBNGBfqxedBXWF4o4pRx/m2ZR9817XMW+lWGjsZwUQT14jTkM+/fuDdYnmwh6lKOTzgUamvZDn+qstG8HNYR3FMCQ2qwv5wpm8ob+wIDAQAB",

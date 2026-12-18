@@ -118,14 +118,14 @@
       "openAgentWindowMinimizedScope": "Salvato automaticamente per questo profilo del browser. Si applica alle nuove finestre dell'agente in secondo piano; le sessioni esplicite in primo piano e la registrazione delle azioni continuano ad aprirsi visibilmente.",
       "openAgentWindowMinimizedInfoLabel": "Informazioni sull'apertura ridotta a icona delle finestre dell'agente"
     },
-    "remoteDisconnect": "Disconnetti remoto",
+    "remoteDisconnect": "Disconnetti",
     "remotePairing": "Link di associazione",
-    "remoteHint": "Incolla il link di associazione completo di un server attendibile. La porta è inclusa.",
+    "remoteHint": "Incolla il link di associazione completo di un server attendibile. Puoi collegare più server; associare di nuovo lo stesso server sostituisce l'autorizzazione precedente.",
     "remoteSave": "Salva associazione",
     "remoteError": "Associazione non completata. Controlla la connessione al server o prova un nuovo link di associazione.",
     "remoteNeedsAttention": "Richiede attenzione",
     "remoteUnknown": "Impostazioni di connessione non disponibili",
-    "remoteStorageError": "Impossibile leggere le impostazioni di connessione. BrowserSkill riproverà. Puoi selezionare esplicitamente il daemon locale per ripristinare.",
+    "remoteStorageError": "Impossibile leggere le impostazioni di connessione remota. L'estensione riproverà. Puoi anche cancellare tutte le connessioni remote e associare di nuovo; la connessione locale non cambia.",
     "remoteExpires": "L'autorizzazione scade: {{date}}",
     "remoteRenewing": "Rinnovo dell'autorizzazione del browser…",
     "remoteRenewalFailed": "Il rinnovo non è riuscito a raggiungere il servizio o a completarsi correttamente. BrowserSkill riproverà; l'autorizzazione attuale resta utilizzabile fino alla scadenza.",
@@ -143,11 +143,11 @@
     "connectionDestination": "Connetti a: {{address}}",
     "connectionPortHint": "Lascia vuoto per ripristinare la porta predefinita, {{port}}.",
     "connectionSaveWarning": "Il salvataggio termina le attività correnti e si riconnette se l'interruttore di connessione è attivo.",
-    "remoteDisconnectWarning": "La disconnessione termina le attività remote. Puoi riprendere qui prima della scadenza dell'autorizzazione.",
+    "remoteDisconnectWarning": "Termina le attività di questo server. Per ricollegarlo serve un nuovo link di associazione.",
     "connectionCancel": "Annulla modifiche",
     "remoteDisconnectError": "Impossibile disconnettere il remoto. Riprova.",
     "localSettingError": "Impossibile salvare le impostazioni locali. Riprova.",
-    "remoteDisconnected": "Remoto disconnesso.",
+    "remoteDisconnected": "Server disconnesso.",
     "connectionPortSaved": "Porta salvata.",
     "remoteUnreachable": "Impossibile connettersi al servizio remoto. Controlla il server, la rete o lo stato dell'autorizzazione.",
     "remoteSaving": "Associazione in corso…",
@@ -204,7 +204,6 @@
       "replaceTitle": "Sostituire l’associazione?",
       "replaceConfirm": "Questo bsk è già associato. La sostituzione riuscita terminerà le attività correnti. Se il link viene rifiutato, l’associazione attuale rimane valida.",
       "confirmReplace": "Continua associazione",
-      "resumeRemote": "Torna al server remoto",
       "message": {
         "unpaired": "L’identità della connessione non è verificata. Un software locale dannoso potrebbe impersonare una delle parti. L’associazione è consigliata, ma puoi continuare senza eseguirla.",
         "pairing_required": "Esegui bsk daemon pair nel terminale e incolla il link qui sotto.",
@@ -215,7 +214,9 @@
         "daemon_too_old": "bsk è troppo vecchio per una connessione sicura. Esegui bsk update e riprova.",
         "busy": "Un’altra connessione sta verificando questo dispositivo. Riprova tra poco."
       }
-    }
+    },
+    "remoteClearAll": "Cancella tutte le connessioni remote",
+    "remoteNone": "Nessun server remoto collegato."
   },
   "controlOverlay": {
     "minimize": "Riduci i controlli",

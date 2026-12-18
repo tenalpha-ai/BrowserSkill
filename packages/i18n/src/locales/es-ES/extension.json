@@ -118,14 +118,14 @@
       "openAgentWindowMinimizedScope": "Se guarda automáticamente para este perfil del navegador. Se aplica a las nuevas ventanas del agente en segundo plano; las sesiones explícitas en primer plano y la grabación de acciones siguen abriéndose visiblemente.",
       "openAgentWindowMinimizedInfoLabel": "Acerca de abrir ventanas del agente minimizadas"
     },
-    "remoteDisconnect": "Desconectar remoto",
+    "remoteDisconnect": "Desconectar",
     "remotePairing": "Enlace de emparejamiento",
-    "remoteHint": "Pega el enlace de emparejamiento completo de un servidor de confianza. El puerto está incluido.",
+    "remoteHint": "Pega el enlace de emparejamiento completo de un servidor de confianza. Puedes conectar varios servidores; volver a emparejar el mismo servidor reemplaza su autorización anterior.",
     "remoteSave": "Guardar emparejamiento",
     "remoteError": "El emparejamiento no se completó. Comprueba la conexión con el servidor o prueba con un nuevo enlace de emparejamiento.",
     "remoteNeedsAttention": "Requiere atención",
     "remoteUnknown": "Ajustes de conexión no disponibles",
-    "remoteStorageError": "No se pudieron leer los ajustes de conexión. BrowserSkill volverá a intentarlo. También puedes seleccionar explícitamente el daemon local para recuperarte.",
+    "remoteStorageError": "No se pueden leer los ajustes de conexión remota. La extensión volverá a intentarlo. También puedes borrar todas las conexiones remotas y emparejar de nuevo; la conexión local no se ve afectada.",
     "remoteExpires": "La autorización caduca: {{date}}",
     "remoteRenewing": "Renovando la autorización del navegador…",
     "remoteRenewalFailed": "La renovación no pudo contactar con el servicio o no se completó correctamente. BrowserSkill volverá a intentarlo; la autorización actual sigue siendo utilizable hasta que caduque.",
@@ -143,11 +143,11 @@
     "connectionDestination": "Conectar a: {{address}}",
     "connectionPortHint": "Déjalo en blanco para restaurar el puerto predeterminado, {{port}}.",
     "connectionSaveWarning": "Guardar finaliza las tareas actuales y vuelve a conectar si el interruptor de conexión está activado.",
-    "remoteDisconnectWarning": "Al desconectar terminan las tareas remotas. Puedes reanudar aquí antes de que caduque la autorización.",
+    "remoteDisconnectWarning": "Finaliza las tareas de este servidor. Para reconectar se necesita un nuevo enlace de emparejamiento.",
     "connectionCancel": "Cancelar cambios",
     "remoteDisconnectError": "No se pudo desconectar el remoto. Inténtalo de nuevo.",
     "localSettingError": "No se pudo guardar la configuración local. Inténtalo de nuevo.",
-    "remoteDisconnected": "Remoto desconectado.",
+    "remoteDisconnected": "Servidor desconectado.",
     "connectionPortSaved": "Puerto guardado.",
     "remoteUnreachable": "No se puede conectar con el servicio remoto. Comprueba el servidor, la red o el estado de la autorización.",
     "remoteSaving": "Emparejando…",
@@ -204,7 +204,6 @@
       "replaceTitle": "¿Reemplazar vinculación?",
       "replaceConfirm": "Este bsk ya está vinculado. Si el reemplazo tiene éxito, las tareas actuales finalizarán. Si se rechaza el enlace, la vinculación actual seguirá siendo válida.",
       "confirmReplace": "Continuar vinculación",
-      "resumeRemote": "Volver al servidor remoto",
       "message": {
         "unpaired": "La identidad de la conexión no está verificada. Un programa local malicioso podría suplantar a una de las partes. Se recomienda vincular, pero puedes seguir sin hacerlo.",
         "pairing_required": "Ejecuta bsk daemon pair en el terminal y pega el enlace a continuación.",
@@ -215,7 +214,9 @@
         "daemon_too_old": "bsk es demasiado antiguo para una conexión segura. Ejecuta bsk update y reintenta.",
         "busy": "Otra conexión está verificando este dispositivo. Reintenta en un momento."
       }
-    }
+    },
+    "remoteClearAll": "Borrar todas las conexiones remotas",
+    "remoteNone": "Aún no hay servidores remotos conectados."
   },
   "controlOverlay": {
     "minimize": "Minimizar controles",

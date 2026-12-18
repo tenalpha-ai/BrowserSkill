@@ -118,14 +118,14 @@
       "openAgentWindowMinimizedScope": "Wird automatisch für dieses Browserprofil gespeichert. Gilt für neue Agent-Fenster im Hintergrund; explizite Vordergrundsitzungen und Aktionsaufzeichnungen werden weiterhin sichtbar geöffnet.",
       "openAgentWindowMinimizedInfoLabel": "Über das minimierte Öffnen von Agent-Fenstern"
     },
-    "remoteDisconnect": "Remote trennen",
+    "remoteDisconnect": "Trennen",
     "remotePairing": "Kopplungslink",
-    "remoteHint": "Fügen Sie den vollständigen Kopplungslink eines vertrauenswürdigen Servers ein. Der Port ist enthalten.",
+    "remoteHint": "Fügen Sie den vollständigen Kopplungslink eines vertrauenswürdigen Servers ein. Sie können mehrere Server verbinden; erneutes Koppeln desselben Servers ersetzt dessen bisherige Freigabe.",
     "remoteSave": "Kopplung speichern",
     "remoteError": "Kopplung nicht abgeschlossen. Prüfen Sie die Serververbindung oder versuchen Sie einen neuen Kopplungslink.",
     "remoteNeedsAttention": "Erfordert Aufmerksamkeit",
     "remoteUnknown": "Verbindungseinstellungen nicht verfügbar",
-    "remoteStorageError": "Verbindungseinstellungen konnten nicht gelesen werden. BrowserSkill versucht es erneut. Sie können auch explizit den lokalen Daemon auswählen, um dies zu beheben.",
+    "remoteStorageError": "Die Remote-Verbindungseinstellungen können nicht gelesen werden. Die Erweiterung versucht es erneut. Sie können auch alle Remote-Verbindungen löschen und neu koppeln; die lokale Verbindung bleibt unberührt.",
     "remoteExpires": "Autorisierung läuft ab: {{date}}",
     "remoteRenewing": "Browser-Autorisierung wird erneuert…",
     "remoteRenewalFailed": "Die Erneuerung konnte den Dienst nicht erreichen oder nicht erfolgreich abgeschlossen werden. BrowserSkill versucht es erneut; die aktuelle Autorisierung bleibt bis zum Ablauf nutzbar.",
@@ -143,11 +143,11 @@
     "connectionDestination": "Verbinden mit: {{address}}",
     "connectionPortHint": "Leer lassen, um den Standardport {{port}} wiederherzustellen.",
     "connectionSaveWarning": "Das Speichern beendet laufende Aufgaben und stellt die Verbindung neu her, wenn der Verbindungsschalter aktiviert ist.",
-    "remoteDisconnectWarning": "Das Trennen beendet Remote-Aufgaben. Vor Ablauf der Autorisierung können Sie hier fortsetzen.",
+    "remoteDisconnectWarning": "Beendet die Aufgaben dieses Servers. Zum erneuten Verbinden ist ein neuer Kopplungslink nötig.",
     "connectionCancel": "Änderungen abbrechen",
     "remoteDisconnectError": "Remote konnte nicht getrennt werden. Bitte erneut versuchen.",
     "localSettingError": "Lokale Einstellungen konnten nicht gespeichert werden. Bitte erneut versuchen.",
-    "remoteDisconnected": "Remote getrennt.",
+    "remoteDisconnected": "Server getrennt.",
     "connectionPortSaved": "Port gespeichert.",
     "remoteUnreachable": "Verbindung zum Remote-Dienst nicht möglich. Prüfen Sie Server, Netzwerk oder Autorisierungsstatus.",
     "remoteSaving": "Kopplung läuft…",
@@ -204,7 +204,6 @@
       "replaceTitle": "Kopplung ersetzen?",
       "replaceConfirm": "Dieser bsk ist bereits gekoppelt. Ein erfolgreicher Ersatz beendet laufende Aufgaben. Bei Ablehnung bleibt die aktuelle Kopplung gültig.",
       "confirmReplace": "Kopplung fortsetzen",
-      "resumeRemote": "Zurück zur Fernverbindung",
       "message": {
         "unpaired": "Die Identität der Verbindung ist nicht bestätigt. Lokale Schadsoftware könnte einen Verbindungspartner imitieren. Eine Kopplung wird empfohlen; die Nutzung ist auch ohne sie möglich.",
         "pairing_required": "Führen Sie bsk daemon pair im Terminal aus und fügen Sie den Link unten ein.",
@@ -215,7 +214,9 @@
         "daemon_too_old": "bsk ist für eine sichere Verbindung zu alt. Führen Sie bsk update aus und versuchen Sie es erneut.",
         "busy": "Eine andere Verbindung verifiziert dieses Gerät. Bitte kurz warten."
       }
-    }
+    },
+    "remoteClearAll": "Alle Remote-Verbindungen löschen",
+    "remoteNone": "Noch keine Remote-Server verbunden."
   },
   "controlOverlay": {
     "minimize": "Steuerung minimieren",

@@ -118,14 +118,14 @@
       "openAgentWindowMinimizedScope": "Saved automatically for this browser profile. Applies to new background Agent Windows; explicit foreground sessions and action recording still open visibly.",
       "openAgentWindowMinimizedInfoLabel": "About opening Agent Windows minimized"
     },
-    "remoteDisconnect": "Disconnect remote",
+    "remoteDisconnect": "Disconnect",
     "remotePairing": "Pairing link",
-    "remoteHint": "Paste the full pairing link from a trusted server. The port is included.",
+    "remoteHint": "Paste the full pairing link from a trusted server. You can connect several servers; pairing the same server again replaces its previous grant.",
     "remoteSave": "Save pairing",
     "remoteError": "Pairing did not complete. Check the server connection or try a new pairing link.",
     "remoteNeedsAttention": "Needs attention",
     "remoteUnknown": "Connection settings unavailable",
-    "remoteStorageError": "Could not read connection settings. BrowserSkill will retry. You can explicitly select the local daemon to recover.",
+    "remoteStorageError": "Remote connection settings can't be read. The extension will retry. You can also clear all remote connections and pair again; the local connection is not affected.",
     "remoteExpires": "Authorization expires: {{date}}",
     "remoteRenewing": "Renewing browser authorization…",
     "remoteRenewalFailed": "Renewal could not reach the service or complete successfully. BrowserSkill will retry; the current authorization remains usable until it expires.",
@@ -143,11 +143,11 @@
     "connectionDestination": "Connect to: {{address}}",
     "connectionPortHint": "Leave blank to restore the default port, {{port}}.",
     "connectionSaveWarning": "Saving ends current tasks and reconnects if the connection switch is on.",
-    "remoteDisconnectWarning": "Disconnecting ends remote tasks. You can resume here before authorization expires.",
+    "remoteDisconnectWarning": "Ends this server's tasks. Reconnecting needs a new pairing link.",
     "connectionCancel": "Cancel changes",
     "remoteDisconnectError": "Could not disconnect remote. Please try again.",
     "localSettingError": "Could not save local settings. Please try again.",
-    "remoteDisconnected": "Remote disconnected.",
+    "remoteDisconnected": "Server disconnected.",
     "connectionPortSaved": "Port saved.",
     "remoteUnreachable": "Cannot connect to the remote service. Check the server, network, or authorization status.",
     "remoteSaving": "Pairing…",
@@ -204,7 +204,6 @@
       "replaceTitle": "Replace pairing?",
       "replaceConfirm": "This bsk is already paired. A successful replacement will end current tasks. If the link is rejected, the current pairing stays valid.",
       "confirmReplace": "Continue pairing",
-      "resumeRemote": "Return to remote",
       "message": {
         "unpaired": "Connection identity is not verified. Malicious local software could impersonate a peer. Pairing is recommended; you can keep using this connection without it.",
         "pairing_required": "Run bsk daemon pair in your terminal and paste the link below to pair this browser.",
@@ -215,7 +214,9 @@
         "daemon_too_old": "This bsk is too old for a secure connection. Run bsk update, then retry.",
         "busy": "Another connection is verifying this device. Please retry shortly."
       }
-    }
+    },
+    "remoteClearAll": "Clear all remote connections",
+    "remoteNone": "No remote servers connected yet."
   },
   "controlOverlay": {
     "minimize": "Minimize controls",

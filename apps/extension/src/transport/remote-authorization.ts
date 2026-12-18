@@ -1,16 +1,9 @@
-import {
-  parseRemoteEndpoint,
-  type RemoteEndpoint,
-  readRemoteEndpoint,
-  remoteAuthorizationStatus,
-} from "./remote-endpoint";
+import { parseRemoteEndpoint, type RemoteEndpoint, readRemoteEndpoint } from "./remote-endpoint";
 import {
   initializeRemoteStorage,
-  REMOTE_CONNECTION_MODE,
   REMOTE_CONNECTION_REVISION,
-  readRemoteConnection,
-  readSavedRemoteConnection,
-  writeRemoteConnection,
+  readRemoteConnections,
+  writeRemoteConnections,
 } from "./remote-storage";
 
 class AuthorizationRejected extends Error {}
@@ -81,24 +74,32 @@ function serialized<T>(action: () => Promise<T>): Promise<T> {
   writes = result.catch(() => undefined);
   return result;
 }
-export function updateRemoteConnection(pairing: string | null): Promise<string | null> {
+
+/** Pair with a server. A new link for a server already paired replaces that server's grant only. */
+export function addRemoteConnection(pairing: string): Promise<string> {
   return serialized(async () => {
-    if (pairing !== null) await initializeRemoteStorage();
-    const endpoint =
-      pairing === null ? null : await activateRemoteEndpoint(parseRemoteEndpoint(pairing));
-    await writeRemoteConnection(endpoint);
-    return endpoint?.url ?? null;
-  });
-}
-export function resumeRemoteConnection(): Promise<string> {
-  return serialized(async () => {
-    const endpoint = await readSavedRemoteConnection();
-    if (!endpoint || ["expired", "rejected"].includes(remoteAuthorizationStatus(endpoint)))
-      throw new Error("Remote authorization has expired; pair again");
-    await writeRemoteConnection(endpoint);
+    await initializeRemoteStorage();
+    const endpoint = await activateRemoteEndpoint(parseRemoteEndpoint(pairing));
+    const others = (await readRemoteConnections()).filter((e) => e.url !== endpoint.url);
+    await writeRemoteConnections([...others, endpoint]);
     return endpoint.url;
   });
 }
+
+/** Forget one server's grant, or every grant (`null`) to recover from unreadable storage. */
+export function removeRemoteConnection(url: string | null): Promise<void> {
+  return serialized(async () => {
+    const remaining =
+      url === null ? [] : (await readRemoteConnections()).filter((e) => e.url !== url);
+    await writeRemoteConnections(remaining);
+  });
+}
+
+async function replaceRemote(url: string, next: (current: RemoteEndpoint) => RemoteEndpoint) {
+  const all = await readRemoteConnections();
+  await writeRemoteConnections(all.map((e) => (e.url === url ? next(e) : e)));
+}
+
 let renewing = false;
 /** Persist the candidate before rotating. A lost HTTP response can be retried
  * using the same old/new pair after service-worker or server restart. */
@@ -106,13 +107,15 @@ export async function renewRemoteAuthorization(): Promise<void> {
   if (renewing) return;
   renewing = true;
   try {
-    await serialized(renewRemote);
+    const endpoints = await serialized(readRemoteConnections);
+    // One server failing to renew must not hold back the others.
+    await Promise.allSettled(endpoints.map((e) => serialized(() => renewRemote(e.url))));
   } finally {
     renewing = false;
   }
 }
-async function renewRemote(): Promise<void> {
-  const endpoint = await readRemoteConnection();
+async function renewRemote(url: string): Promise<void> {
+  const endpoint = (await readRemoteConnections()).find((e) => e.url === url);
   if (
     !endpoint?.deviceId ||
     !endpoint.renewAfter ||
@@ -134,12 +137,11 @@ async function renewRemote(): Promise<void> {
     pendingToken: nextToken,
     renewalAttemptAt: new Date(Date.now()).toISOString(),
   };
-  await writeRemoteConnection(pending);
-  const stillSelected = async () => {
-    const latest = await readRemoteConnection();
+  await replaceRemote(url, () => pending);
+  const stillPaired = async () => {
+    const latest = (await readRemoteConnections()).find((e) => e.url === url);
     return (
-      latest?.url === endpoint.url &&
-      latest.token === endpoint.token &&
+      latest?.token === endpoint.token &&
       latest.deviceId === endpoint.deviceId &&
       latest.pendingToken === nextToken
     );
@@ -148,37 +150,41 @@ async function renewRemote(): Promise<void> {
   try {
     updated = await authorize(endpoint, "renew", nextToken);
   } catch (error) {
-    if (await stillSelected())
-      await writeRemoteConnection({
+    if (await stillPaired())
+      await replaceRemote(url, () => ({
         ...pending,
         renewalFailure: error instanceof AuthorizationRejected ? "rejected" : "unavailable",
-      });
+      }));
     throw error;
   }
-  // A settings change during the request must not resurrect an old connection.
-  if (await stillSelected()) {
-    await writeRemoteConnection(updated);
-  }
+  // A re-pair or disconnect during the request must not resurrect the old grant.
+  if (await stillPaired()) await replaceRemote(url, () => updated);
 }
 
 export function watchRemoteAuthorization(options: { onAuthorized?: () => void } = {}) {
   chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (message?.kind !== "bsk-remote-authorization") return false;
+    const valid =
+      typeof message.pairing === "string" ||
+      typeof message.remove === "string" ||
+      message.remove === null;
     if (
       sender.url !== chrome.runtime.getURL("popup.html") ||
       sender.id !== chrome.runtime.id ||
       sender.tab !== undefined ||
-      (message.resume !== true && message.pairing !== null && typeof message.pairing !== "string")
+      !valid
     ) {
       reply({ error: "Invalid authorization request" });
       return false;
     }
     void (
-      message.resume === true ? resumeRemoteConnection() : updateRemoteConnection(message.pairing)
+      typeof message.pairing === "string"
+        ? addRemoteConnection(message.pairing).then((url) => ({ url }))
+        : removeRemoteConnection(message.remove).then(() => ({ ok: true }))
     ).then(
-      (url) => {
+      (result) => {
         options.onAuthorized?.();
-        reply({ url });
+        reply(result);
       },
       () => reply({ error: "Unable to pair; copy a new pairing link and try again" }),
     );
@@ -194,9 +200,9 @@ export function watchRemoteAuthorization(options: { onAuthorized?: () => void } 
       while (dirty && !disposed) {
         dirty = false;
         try {
-          const endpoint = await readRemoteConnection();
+          const endpoints = await readRemoteConnections();
           if (disposed) return;
-          if (!endpoint) {
+          if (endpoints.length === 0) {
             await chrome.alarms.clear(AUTHORIZATION_ALARM);
           } else {
             if (!(await chrome.alarms.get(AUTHORIZATION_ALARM)))
@@ -217,11 +223,7 @@ export function watchRemoteAuthorization(options: { onAuthorized?: () => void } 
     if (alarm.name === AUTHORIZATION_ALARM) run();
   };
   const changed = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-    if (
-      area === "local" &&
-      (changes[REMOTE_CONNECTION_REVISION] || changes[REMOTE_CONNECTION_MODE])
-    )
-      run();
+    if (area === "local" && changes[REMOTE_CONNECTION_REVISION]) run();
   };
   chrome.alarms.onAlarm.addListener(listener);
   chrome.storage.onChanged.addListener(changed);

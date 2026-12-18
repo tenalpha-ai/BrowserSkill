@@ -118,14 +118,14 @@
       "openAgentWindowMinimizedScope": "このブラウザプロファイルに自動的に保存され、新しいバックグラウンドの Agent ウィンドウに適用されます。明示的なフォアグラウンドセッションと操作の記録は引き続き表示された状態で開きます。",
       "openAgentWindowMinimizedInfoLabel": "Agent ウィンドウを最小化して開く設定について"
     },
-    "remoteDisconnect": "リモートを切断",
+    "remoteDisconnect": "切断",
     "remotePairing": "ペアリングリンク",
-    "remoteHint": "信頼できるサーバーの完全なペアリングリンクを貼り付けてください。ポートも含まれています。",
+    "remoteHint": "信頼できるサーバーの完全なペアリングリンクを貼り付けてください。複数のサーバーに同時に接続できます。同じサーバーを再ペアリングすると以前の許可が置き換えられます。",
     "remoteSave": "ペアリングを保存",
     "remoteError": "ペアリングが完了しませんでした。サーバーの接続を確認するか、新しいペアリングリンクでもう一度お試しください。",
     "remoteNeedsAttention": "要確認",
     "remoteUnknown": "接続設定を利用できません",
-    "remoteStorageError": "接続設定を読み込めませんでした。BrowserSkill が自動的に再試行します。ローカルデーモンを明示的に選択して復旧することもできます。",
+    "remoteStorageError": "リモート接続設定を読み取れません。拡張機能が自動で再試行します。すべてのリモート接続を消去して再ペアリングすることもできます。ローカル接続には影響しません。",
     "remoteExpires": "認証の有効期限:{{date}}",
     "remoteRenewing": "ブラウザの認証を更新中…",
     "remoteRenewalFailed": "更新がサービスに到達できなかったか、正常に完了しませんでした。BrowserSkill が自動的に再試行します。現在の認証は期限が切れるまで引き続き使用できます。",
@@ -143,11 +143,11 @@
     "connectionDestination": "接続先:{{address}}",
     "connectionPortHint": "空欄のままにすると、既定のポート {{port}} に戻ります。",
     "connectionSaveWarning": "保存すると現在のタスクが終了し、接続スイッチがオンの場合は再接続します。",
-    "remoteDisconnectWarning": "切断するとリモートのタスクは終了します。認可の期限内ならここから再開できます。",
+    "remoteDisconnectWarning": "このサーバーのタスクを終了します。再接続には新しいペアリングリンクが必要です。",
     "connectionCancel": "変更をキャンセル",
     "remoteDisconnectError": "リモートを切断できませんでした。もう一度お試しください。",
     "localSettingError": "ローカル設定を保存できませんでした。もう一度お試しください。",
-    "remoteDisconnected": "リモートを切断しました。",
+    "remoteDisconnected": "サーバーを切断しました。",
     "connectionPortSaved": "ポートを保存しました。",
     "remoteUnreachable": "リモートサービスに接続できません。サーバー、ネットワーク、または認証状態を確認してください。",
     "remoteSaving": "ペアリング中…",
@@ -204,7 +204,6 @@
       "replaceTitle": "ペアリングを置き換えますか？",
       "replaceConfirm": "この bsk はペアリング済みです。置き換えに成功すると現在のタスクは終了します。リンクが拒否された場合、現在のペアリングは有効なままです。",
       "confirmReplace": "ペアリングを続行",
-      "resumeRemote": "リモートに戻る",
       "message": {
         "unpaired": "接続先の身元は未確認です。ローカルの悪意あるソフトウェアが相手になりすます可能性があります。ペアリングを推奨しますが、未設定でも利用できます。",
         "pairing_required": "端末で bsk daemon pair を実行し、リンクを下に貼り付けてください。",
@@ -215,7 +214,9 @@
         "daemon_too_old": "bsk が古いため安全に接続できません。bsk update の実行後に再試行してください。",
         "busy": "別の接続がこのデバイスを検証中です。しばらくして再試行してください。"
       }
-    }
+    },
+    "remoteClearAll": "すべてのリモート接続を消去",
+    "remoteNone": "接続中のリモートサーバーはありません。"
   },
   "controlOverlay": {
     "minimize": "操作パネルを最小化",

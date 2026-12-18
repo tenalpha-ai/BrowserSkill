@@ -183,7 +183,7 @@ describe.skipIf(!process.env.BSK_TEST_CHROME)("standalone remote browser", () =>
           expect(preferences.bsk_remote_endpoint).toBeUndefined();
           expect(JSON.stringify(preferences)).not.toContain(pairing.split("#")[1]);
           const readGrant =
-            "new Promise((resolve,reject)=>{const request=indexedDB.open('bsk-remote-authorization');request.onsuccess=()=>{const db=request.result;const get=db.transaction('connection').objectStore('connection').get('endpoint');get.onsuccess=()=>{db.close();resolve(get.result)};get.onerror=()=>reject(get.error)};request.onerror=()=>reject(request.error)})";
+            "new Promise((resolve,reject)=>{const request=indexedDB.open('bsk-remote-authorization');request.onsuccess=()=>{const db=request.result;const get=db.transaction('connection').objectStore('connection').get('endpoints');get.onsuccess=()=>{db.close();resolve(get.result[0])};get.onerror=()=>reject(get.error)};request.onerror=()=>reject(request.error)})";
           const grant = await evaluate<{ deviceId: string; token: string }>(readGrant);
           expect(grant.deviceId).toMatch(/^[a-f0-9]{32}$/);
           expect(JSON.stringify(preferences)).not.toContain(grant.token);

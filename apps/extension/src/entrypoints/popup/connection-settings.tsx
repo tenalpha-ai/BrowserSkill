@@ -13,12 +13,7 @@ import { DEFAULT_DAEMON_WS_URL } from "@/transport/generated/methods";
 import type { LocalAuthStatus } from "@/transport/local-auth";
 import { parseLocalPairing } from "@/transport/local-credentials";
 import { parseRemoteEndpoint, remoteAuthorizationStatus } from "@/transport/remote-endpoint";
-import {
-  REMOTE_CONNECTION_MODE,
-  REMOTE_CONNECTION_REVISION,
-  readRemoteConnection,
-  readSavedRemoteConnection,
-} from "@/transport/remote-storage";
+import { REMOTE_CONNECTION_REVISION, readRemoteConnections } from "@/transport/remote-storage";
 import {
   type LocalPairingInfo,
   LocalPairingNotice,
@@ -36,6 +31,14 @@ type Connection = {
   expiresAt?: string;
   status: ReturnType<typeof remoteAuthorizationStatus>;
 };
+const REMOTE_STATUS = {
+  active: null,
+  renewing: "remoteRenewing",
+  unavailable: "remoteRenewalFailed",
+  rejected: "remoteRejected",
+  expired: "remoteExpired",
+  unconfirmed: "remoteUnconfirmed",
+} as const;
 function parseLink(input: string) {
   try {
     const local = parseLocalPairing(input);
@@ -54,14 +57,13 @@ export function ConnectionSettings({
   connectionEnabled: boolean;
   disconnected?: boolean;
   localAuth?: LocalAuthStatus | null;
-  /** Per-connection status; local and remote run side by side and each tab shows its own. */
+  /** Per-connection status; local and every remote run side by side and each tab shows its own. */
   links?: PopupSnapshotInfo["links"];
   instanceId?: string;
 }) {
   const { t } = useTranslation("extension");
   const port = useDaemonPort();
-  const [connection, setConnection] = useState<Connection | null>(null);
-  const [savedRemote, setSavedRemote] = useState<Connection | null>(null);
+  const [remoteList, setRemoteList] = useState<Connection[]>([]);
   const [local, setLocal] = useState<LocalPairingInfo | null>(null);
   const [localOn, setLocalOn] = useState(false);
   const [ready, setReady] = useState(false);
@@ -84,25 +86,21 @@ export function ConnectionSettings({
   const read = useCallback(async () => {
     const current = ++revision.current;
     clearTimeout(timer.current);
-    const [remote, saved, info, localSwitch] = await Promise.allSettled([
-      readRemoteConnection(),
-      readSavedRemoteConnection(),
+    const [remote, info, localSwitch] = await Promise.allSettled([
+      readRemoteConnections(),
       readLocalPairingInfo(),
       getLocalConnectionEnabled(),
     ]);
     if (!mounted.current || current !== revision.current) return;
-    const publicConnection = (
-      endpoint: NonNullable<Awaited<ReturnType<typeof readRemoteConnection>>>,
-    ): Connection => ({
-      url: endpoint.url,
-      expiresAt: endpoint.expiresAt,
-      status: remoteAuthorizationStatus(endpoint),
-    });
     setStorageError(remote.status === "rejected");
     if (remote.status === "fulfilled")
-      setConnection(remote.value ? publicConnection(remote.value) : null);
-    if (saved.status === "fulfilled")
-      setSavedRemote(saved.value ? publicConnection(saved.value) : null);
+      setRemoteList(
+        remote.value.map((endpoint) => ({
+          url: endpoint.url,
+          expiresAt: endpoint.expiresAt,
+          status: remoteAuthorizationStatus(endpoint),
+        })),
+      );
     if (info.status === "fulfilled") setLocal(info.value);
     if (localSwitch.status === "fulfilled") setLocalOn(localSwitch.value);
     setReady(true);
@@ -113,9 +111,7 @@ export function ConnectionSettings({
     const changed = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
       if (
         area === "local" &&
-        (changes[REMOTE_CONNECTION_REVISION] ||
-          changes[REMOTE_CONNECTION_MODE] ||
-          changes[STORAGE_KEYS.LOCAL_CONNECTION])
+        (changes[REMOTE_CONNECTION_REVISION] || changes[STORAGE_KEYS.LOCAL_CONNECTION])
       ) {
         setSuccess(null);
         void read();
@@ -140,7 +136,8 @@ export function ConnectionSettings({
     if (mounted.current && localAuth?.state === "verified") void read();
   }, [localAuth?.state, read]);
   // The tabs only choose which connection to view; neither turns the other off.
-  const mode: Mode = selection ?? (connection || storageError || !localOn ? "remote" : "local");
+  const mode: Mode =
+    selection ?? (remoteList.length > 0 || storageError || !localOn ? "remote" : "local");
   const paired = local?.devices.find(
     (device) =>
       device.daemonId === localAuth?.daemonId ||
@@ -153,47 +150,22 @@ export function ConnectionSettings({
   } catch {
     /* Validate when submitted. */
   }
-  const resumeRemote =
-    mode === "remote" &&
-    !connection &&
-    !storageError &&
-    !!savedRemote &&
-    !["expired", "rejected"].includes(savedRemote.status) &&
-    !draft.trim();
   const dirty = port.dirty || !!draft.trim();
   const localDown =
-    localOn && (links ? links.local.state === "disconnected" : disconnected && !connection);
-  const remoteDown = !!connection && (links ? links.remote.state === "disconnected" : disconnected);
+    localOn &&
+    (links ? links.local.state === "disconnected" : disconnected && remoteList.length === 0);
   const showInput = mode === "remote" || (localOn && (newLink || !paired));
-  const statusKey = connection
-    ? (
-        {
-          active: null,
-          renewing: "remoteRenewing",
-          unavailable: "remoteRenewalFailed",
-          rejected: "remoteRejected",
-          expired: "remoteExpired",
-          unconfirmed: "remoteUnconfirmed",
-        } as const
-      )[connection.status]
-    : null;
   const needsAttention =
     storageError ||
     error ||
     rejection ||
-    statusKey ||
+    remoteList.some((remote) => REMOTE_STATUS[remote.status]) ||
     skip ||
     ["pairing_required", "server_unverified", "daemon_too_old"].includes(localAuth?.state ?? "");
   const address = !ready
     ? t("popup.connectionLoading")
     : mode === "remote"
-      ? storageError
-        ? t("popup.remoteUnknown")
-        : connection &&
-          t("popup.connectionCurrent", {
-            mode: t("popup.connectionRemote"),
-            address: connection.url,
-          })
+      ? storageError && t("popup.remoteUnknown")
       : localOn &&
         port.savedPort !== null &&
         t("popup.connectionCurrent", {
@@ -202,19 +174,18 @@ export function ConnectionSettings({
         });
   const activeLinks = [
     localOn && t("popup.connectionLocal") + (paired ? ` · ${t("popup.localAuth.paired")}` : ""),
-    connection && t("popup.connectionRemote"),
+    remoteList.length > 0 &&
+      t("popup.connectionRemote") + (remoteList.length > 1 ? ` ×${remoteList.length}` : ""),
   ].filter(Boolean);
   const saveDisabled =
-    !ready ||
-    busy ||
-    (!draft.trim() && (mode === "remote" ? !resumeRemote : !port.loaded || !port.dirty));
+    !ready || busy || (!draft.trim() && (mode === "remote" || !port.loaded || !port.dirty));
 
   async function save(confirmed = false) {
     if (!ready || saving.current) return;
     setError(null);
     setRejection(null);
     setSuccess(null);
-    if ((draft.trim() && !parsed) || (mode === "remote" && !parsed && !resumeRemote)) {
+    if ((draft.trim() && !parsed) || (mode === "remote" && !parsed)) {
       setError("format");
       return;
     }
@@ -234,7 +205,7 @@ export function ConnectionSettings({
       } else if (mode === "remote") {
         const reply = await chrome.runtime.sendMessage({
           kind: "bsk-remote-authorization",
-          ...(resumeRemote ? { resume: true } : { pairing: draft }),
+          pairing: draft,
         });
         if (!reply || reply.error) throw new Error("pairing");
       } else if (!(await port.commit())) return;
@@ -243,7 +214,7 @@ export function ConnectionSettings({
       setDraft("");
       setConfirm(false);
       setNewLink(false);
-      setSuccess(parsed || resumeRemote ? "pairing" : "port");
+      setSuccess(parsed ? "pairing" : "port");
     } catch (cause) {
       if (!mounted.current) return;
       if (cause instanceof Error && ["already_paired", "replace_mismatch"].includes(cause.message))
@@ -258,7 +229,8 @@ export function ConnectionSettings({
       if (mounted.current) setBusy(false);
     }
   }
-  async function disconnectRemote() {
+  /** One server by URL, or every remote grant (`null`) when storage is unreadable. */
+  async function disconnectRemote(url: string | null) {
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
@@ -267,7 +239,7 @@ export function ConnectionSettings({
     try {
       const reply = await chrome.runtime.sendMessage({
         kind: "bsk-remote-authorization",
-        pairing: null,
+        remove: url,
       });
       if (!reply || reply.error) throw new Error("disconnect");
       await read();
@@ -314,16 +286,6 @@ export function ConnectionSettings({
       {localDown && !notice && (
         <p className="mt-2 text-xs text-muted-foreground" data-slot="popup-daemon-unreachable">
           {t("popup.daemonUnreachable")}
-        </p>
-      )}
-      {remoteDown && !storageError && !statusKey && (
-        <p className="mt-2 text-xs text-muted-foreground" data-slot="popup-remote-unreachable">
-          {t("popup.remoteUnreachable")}
-        </p>
-      )}
-      {statusKey && (
-        <p role="status" className="mt-2 text-xs text-muted-foreground">
-          {t(`popup.${statusKey}`)}
         </p>
       )}
       {storageError && (
@@ -410,12 +372,67 @@ export function ConnectionSettings({
               {address}
             </p>
           )}
-          {(connection ?? (mode === "remote" ? savedRemote : null))?.expiresAt && (
-            <p className="text-xs text-muted-foreground">
-              {t("popup.remoteExpires", {
-                date: new Date((connection ?? savedRemote)!.expiresAt!).toLocaleString(),
+          {mode === "remote" && ready && !storageError && (
+            <ul className="space-y-2" data-slot="popup-remote-list">
+              {remoteList.length === 0 && (
+                <li className="text-xs text-muted-foreground">{t("popup.remoteNone")}</li>
+              )}
+              {remoteList.map((remote) => {
+                const live = links?.remotes.find((link) => link.url === remote.url);
+                const statusKey = REMOTE_STATUS[remote.status];
+                const down = live ? live.state === "disconnected" : disconnected;
+                return (
+                  <li
+                    key={remote.url}
+                    className="rounded-lg bg-muted/50 p-2 text-xs"
+                    data-slot="popup-remote-item"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate" title={remote.url}>
+                        {new URL(remote.url).host}
+                      </span>
+                      {live && (
+                        <span className="shrink-0 text-muted-foreground">
+                          {t(`popup.stateLabel.${live.enabled ? live.state : "disabled"}`)}
+                        </span>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        className="h-7 shrink-0 px-2.5 text-xs"
+                        title={t("popup.remoteDisconnectWarning")}
+                        aria-label={`${t("popup.remoteDisconnect")} ${new URL(remote.url).host}`}
+                        onClick={() => void disconnectRemote(remote.url)}
+                      >
+                        {t("popup.remoteDisconnect")}
+                      </Button>
+                    </div>
+                    {statusKey && (
+                      <p role="status" className="mt-1 text-muted-foreground">
+                        {t(`popup.${statusKey}`)}
+                      </p>
+                    )}
+                    {!statusKey && down && (
+                      <p
+                        className="mt-1 text-muted-foreground"
+                        data-slot="popup-remote-unreachable"
+                      >
+                        {t("popup.remoteUnreachable")}
+                      </p>
+                    )}
+                    {remote.expiresAt && (
+                      <p className="mt-1 text-muted-foreground">
+                        {t("popup.remoteExpires", {
+                          date: new Date(remote.expiresAt).toLocaleString(),
+                        })}
+                      </p>
+                    )}
+                  </li>
+                );
               })}
-            </p>
+            </ul>
           )}
           <form
             onSubmit={(event) => {
@@ -560,9 +577,6 @@ export function ConnectionSettings({
                 )}
               </>
             )}
-            {mode === "remote" && !connection && savedRemote?.status === "expired" && (
-              <p className="text-xs text-muted-foreground">{t("popup.remoteExpired")}</p>
-            )}
             {!saveDisabled && !port.invalid && (
               <p className="text-xs text-muted-foreground" data-slot="popup-save-warning">
                 {t(
@@ -601,23 +615,20 @@ export function ConnectionSettings({
                       ? draft.trim()
                         ? "popup.remoteSaving"
                         : "popup.daemonPortSaving"
-                      : resumeRemote
-                        ? "popup.localAuth.resumeRemote"
-                        : draft.trim() || mode === "remote" || (showInput && !port.dirty)
-                          ? "popup.remoteSave"
-                          : "popup.daemonPortSave",
+                      : draft.trim() || mode === "remote" || (showInput && !port.dirty)
+                        ? "popup.remoteSave"
+                        : "popup.daemonPortSave",
                   )}
                 </Button>
-                {mode === "remote" && (connection || storageError) && !draft.trim() && (
+                {mode === "remote" && storageError && !draft.trim() && (
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
                     disabled={busy}
-                    title={t("popup.remoteDisconnectWarning")}
-                    onClick={() => void disconnectRemote()}
+                    onClick={() => void disconnectRemote(null)}
                   >
-                    {t("popup.remoteDisconnect")}
+                    {t("popup.remoteClearAll")}
                   </Button>
                 )}
                 {dirty && (
